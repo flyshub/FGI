@@ -8417,10 +8417,18 @@
   },
   {
     "date": "2026-11-27",
-    "fgi": 69.2,
-    "anchor_date": "2017-08-01",
-    "anchor_fgi": 69.2,
-    "anchor_delta": 2.2,
-    "forward_20": 2.2
+    "fgi": 68.1,
+    "anchor_date": "2025-11-12",
+    "anchor_fgi": 68.1,
+    "anchor_delta": 0.4,
+    "forward_20": -2.5
+  },
+  {
+    "date": "2026-11-30",
+    "fgi": 71.0,
+    "anchor_date": "2025-02-21",
+    "anchor_fgi": 71.0,
+    "anchor_delta": 6.5,
+    "forward_20": -0.4
   }
 ]
