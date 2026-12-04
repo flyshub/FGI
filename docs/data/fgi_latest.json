@@ -1,38 +1,38 @@
 {
-  "date": "2026-12-03",
-  "fgi_final": 50.89,
-  "fgi_raw": 50.89,
-  "health_score": 86.7,
-  "zone": "中性",
+  "date": "2026-12-04",
+  "fgi_final": 38.75,
+  "fgi_raw": 38.75,
+  "health_score": 90.0,
+  "zone": "恐惧",
   "trend": "↓",
-  "delta": -2.04,
-  "prev_fgi": 52.93,
-  "percentile": 37.8,
-  "percentile_label": "位于历史中下区域（38%分位）",
+  "delta": -11.18,
+  "prev_fgi": 49.94,
+  "percentile": 10.2,
+  "percentile_label": "低于历史上 90% 的日子（偏低）",
   "extreme_note": "",
   "scores": {
-    "M1": 86.2,
-    "M2": 70.7,
-    "M3": 31.2,
-    "M4": 73.9,
-    "S2": 12.9,
-    "S3": 79.4,
-    "V1": 49.6,
-    "V2": 51.7,
+    "M1": 23.4,
+    "M2": 2.1,
+    "M3": 20.6,
+    "M4": 91.6,
+    "S2": 9.7,
+    "S3": 78.5,
+    "V1": 46.8,
+    "V2": 46.1,
     "V4": null,
     "F1": null,
     "F2": 83.1,
-    "F3": 40.2
+    "F3": 5.3
   },
   "dimensions": {
-    "momentum": 65.5,
-    "sentiment": 46.1,
-    "valuation": 50.7,
+    "momentum": 34.4,
+    "sentiment": 44.1,
+    "valuation": 46.5,
     "volatility": null,
-    "funding": 61.6
+    "funding": 44.2
   },
   "statuses": {
-    "F1": "degraded",
+    "F1": "forward_fill",
     "F2": "normal",
     "F3": "normal",
     "M1": "normal",
@@ -46,11 +46,11 @@
     "V4": "missing"
   },
   "decision_matrix": {
-    "fgi": 50.89138723753017,
+    "fgi": 38.75399934850784,
     "sentiment_tier": "中性",
-    "pe_pct": 0.7072625698324022,
-    "pb_pct": 0.8228004956629492,
-    "valuation_pct": 0.7650315327476758,
+    "pe_pct": 0.6949720670391062,
+    "pb_pct": 0.8225806451612904,
+    "valuation_pct": 0.7587763561001983,
     "valuation_tier": "高估",
     "quadrant": "谨慎",
     "advice": "估值偏高，建议谨慎"
@@ -58,40 +58,77 @@
   "extreme_signals": {
     "high": [
       [
-        "M1",
-        "涨停板家数",
-        86.2
+        "M4",
+        "创业板成交活跃度",
+        91.6
       ]
     ],
     "low": [
       [
+        "M2",
+        "散户意愿",
+        2.1
+      ],
+      [
         "S2",
         "股吧热度",
-        12.9
+        9.7
+      ],
+      [
+        "F3",
+        "主力资金板块偏好",
+        5.3
       ]
     ]
   },
   "zone_context": {
-    "zone": "中性",
-    "n": 1554,
-    "total": 2663,
-    "pct": 58.4,
+    "zone": "恐惧",
+    "n": 311,
+    "total": 2664,
+    "pct": 11.7,
     "horizons": {
       "5": {
-        "mean": 0.0009620020521117341,
-        "win_rate": 0.528957528957529
+        "mean": -7.376074272285845e-05,
+        "win_rate": 0.5498392282958199
       },
       "20": {
-        "mean": 0.0035520631014486024,
-        "win_rate": 0.5275437459494491
+        "mean": 0.004423418132279969,
+        "win_rate": 0.5290322580645161
       },
       "60": {
-        "mean": 0.011039731486402232,
-        "win_rate": 0.5604758757435558
+        "mean": 0.025460744395770847,
+        "win_rate": 0.5522875816993464
       }
     }
   },
-  "anchor": null,
-  "generated_at": "2026-12-03T12:27:46",
+  "anchor": {
+    "closest_date": "2020-04-08",
+    "closest_fgi": 38.8,
+    "delta": -9.7,
+    "forward_20d_return": 2.8,
+    "detail_table": [
+      {
+        "date": "2020-04-08",
+        "fgi": 38.8,
+        "forward_20": 2.8
+      },
+      {
+        "date": "2018-06-08",
+        "fgi": 38.8,
+        "forward_20": -8.2
+      },
+      {
+        "date": "2019-01-14",
+        "fgi": 38.8,
+        "forward_20": 8.6
+      },
+      {
+        "date": "2022-05-09",
+        "fgi": 38.6,
+        "forward_20": 7.9
+      }
+    ]
+  },
+  "generated_at": "2026-12-04T18:57:58",
   "app_version": "3.9.0"
 }
