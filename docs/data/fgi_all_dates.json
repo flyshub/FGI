@@ -316567,12 +316567,12 @@
     "decision_matrix": {
       "fgi": 39.348891233786205,
       "sentiment_tier": "中性",
-      "pe_pct": 0.693854748603352,
+      "pe_pct": 0.6659217877094972,
       "pb_pct": 0.822360248447205,
-      "valuation_pct": 0.7581074985252785,
-      "valuation_tier": "高估",
-      "quadrant": "谨慎",
-      "advice": "估值偏高，建议谨慎"
+      "valuation_pct": 0.7441410180783511,
+      "valuation_tier": "合理",
+      "quadrant": "中性",
+      "advice": "情绪与估值均居中，无明确信号"
     },
     "extreme_signals": {
       "high": [],
@@ -316640,34 +316640,34 @@
   },
   {
     "date": "2026-12-08",
-    "fgi_final": 47.96,
-    "fgi_raw": 47.96,
-    "health_score": 83.3,
+    "fgi_final": 48.53,
+    "fgi_raw": 48.53,
+    "health_score": 90.0,
     "zone": "中性",
     "trend": "↑",
-    "delta": 8.61,
+    "delta": 9.18,
     "prev_fgi": 39.35,
-    "percentile": 28.6,
-    "percentile_label": "位于历史中下区域（29%分位）",
+    "percentile": 30.7,
+    "percentile_label": "位于历史中下区域（31%分位）",
     "extreme_note": "",
     "scores": {
       "M1": 69.9,
-      "M2": 98.4,
+      "M2": 98.6,
       "M3": 24.0,
       "M4": 0.1,
-      "S2": 9.3,
+      "S2": 9.8,
       "S3": 49.7,
-      "V1": null,
-      "V2": null,
+      "V1": 44.5,
+      "V2": 69.8,
       "V4": null,
       "F1": null,
       "F2": 77.2,
       "F3": 79.4
     },
     "dimensions": {
-      "momentum": 48.1,
-      "sentiment": 29.5,
-      "valuation": null,
+      "momentum": 48.2,
+      "sentiment": 29.7,
+      "valuation": 57.1,
       "volatility": null,
       "funding": 78.3
     },
@@ -316681,16 +316681,16 @@
       "M4": "normal",
       "S2": "normal",
       "S3": "normal",
-      "V1": "forward_fill",
-      "V2": "forward_fill",
+      "V1": "normal",
+      "V2": "normal",
       "V4": "missing"
     },
     "decision_matrix": {
-      "fgi": 47.95919735261613,
+      "fgi": 48.53034572245866,
       "sentiment_tier": "中性",
-      "pe_pct": 0.6935123042505593,
+      "pe_pct": 0.693854748603352,
       "pb_pct": 0.822139303482587,
-      "valuation_pct": 0.7578258038665732,
+      "valuation_pct": 0.7579970260429695,
       "valuation_tier": "高估",
       "quadrant": "谨慎",
       "advice": "估值偏高，建议谨慎"
@@ -316700,7 +316700,7 @@
         [
           "M2",
           "散户意愿",
-          98.4
+          98.6
         ]
       ],
       "low": [
@@ -316712,7 +316712,7 @@
         [
           "S2",
           "股吧热度",
-          9.3
+          9.8
         ]
       ]
     },
@@ -316737,35 +316737,35 @@
       }
     },
     "anchor": {
-      "closest_date": "2025-04-09",
-      "closest_fgi": 48.0,
-      "delta": 1.0,
-      "forward_20d_return": 5.7,
+      "closest_date": "2020-10-27",
+      "closest_fgi": 48.5,
+      "delta": 2.2,
+      "forward_20d_return": 4.6,
       "detail_table": [
         {
-          "date": "2025-04-09",
-          "fgi": 48.0,
-          "forward_20": 5.7
+          "date": "2016-12-20",
+          "fgi": 48.5,
+          "forward_20": 0.3
         },
         {
-          "date": "2026-07-02",
-          "fgi": 48.0,
-          "forward_20": -5.6
+          "date": "2024-08-09",
+          "fgi": 48.5,
+          "forward_20": -3.4
         },
         {
-          "date": "2022-05-19",
-          "fgi": 48.0,
-          "forward_20": 7.1
+          "date": "2020-10-27",
+          "fgi": 48.5,
+          "forward_20": 4.6
         },
         {
-          "date": "2021-11-10",
-          "fgi": 48.0,
-          "forward_20": 4.2
+          "date": "2017-01-19",
+          "fgi": 48.5,
+          "forward_20": 4.8
         },
         {
-          "date": "2016-03-24",
-          "fgi": 48.0,
-          "forward_20": -0.1
+          "date": "2023-12-14",
+          "fgi": 48.5,
+          "forward_20": -2.6
         }
       ]
     }
