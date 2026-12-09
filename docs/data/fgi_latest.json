@@ -1,56 +1,56 @@
 {
-  "date": "2026-12-08",
-  "fgi_final": 48.53,
-  "fgi_raw": 48.53,
-  "health_score": 90.0,
+  "date": "2026-12-09",
+  "fgi_final": 52.2,
+  "fgi_raw": 52.2,
+  "health_score": 63.3,
   "zone": "中性",
   "trend": "↑",
-  "delta": 9.18,
-  "prev_fgi": 39.35,
-  "percentile": 30.7,
-  "percentile_label": "位于历史中下区域（31%分位）",
+  "delta": 3.67,
+  "prev_fgi": 48.53,
+  "percentile": 42.0,
+  "percentile_label": "位于历史中部（42%分位）",
   "extreme_note": "",
   "scores": {
-    "M1": 69.9,
-    "M2": 98.6,
-    "M3": 24.0,
-    "M4": 0.1,
-    "S2": 9.8,
-    "S3": 49.7,
-    "V1": 44.5,
-    "V2": 69.8,
+    "M1": 94.1,
+    "M2": null,
+    "M3": null,
+    "M4": null,
+    "S2": null,
+    "S3": 84.3,
+    "V1": null,
+    "V2": null,
     "V4": null,
     "F1": null,
     "F2": 77.2,
-    "F3": 79.4
+    "F3": null
   },
   "dimensions": {
-    "momentum": 48.2,
-    "sentiment": 29.7,
-    "valuation": 57.1,
+    "momentum": 94.1,
+    "sentiment": 84.3,
+    "valuation": null,
     "volatility": null,
-    "funding": 78.3
+    "funding": 77.2
   },
   "statuses": {
-    "F1": "forward_fill",
+    "F1": "degraded",
     "F2": "normal",
-    "F3": "normal",
+    "F3": "forward_fill",
     "M1": "normal",
-    "M2": "normal",
-    "M3": "normal",
-    "M4": "normal",
-    "S2": "normal",
+    "M2": "forward_fill",
+    "M3": "forward_fill",
+    "M4": "forward_fill",
+    "S2": "forward_fill",
     "S3": "normal",
-    "V1": "normal",
-    "V2": "normal",
+    "V1": "forward_fill",
+    "V2": "forward_fill",
     "V4": "missing"
   },
   "decision_matrix": {
-    "fgi": 48.53034572245866,
+    "fgi": 52.20389615931331,
     "sentiment_tier": "中性",
-    "pe_pct": 0.693854748603352,
-    "pb_pct": 0.822139303482587,
-    "valuation_pct": 0.7579970260429695,
+    "pe_pct": 0.6935123042505593,
+    "pb_pct": 0.821917808219178,
+    "valuation_pct": 0.7577150562348687,
     "valuation_tier": "高估",
     "quadrant": "谨慎",
     "advice": "估值偏高，建议谨慎"
@@ -58,23 +58,12 @@
   "extreme_signals": {
     "high": [
       [
-        "M2",
-        "散户意愿",
-        98.6
+        "M1",
+        "涨停板家数",
+        94.1
       ]
     ],
-    "low": [
-      [
-        "M4",
-        "创业板成交活跃度",
-        0.1
-      ],
-      [
-        "S2",
-        "股吧热度",
-        9.8
-      ]
-    ]
+    "low": []
   },
   "zone_context": {
     "zone": "中性",
@@ -83,52 +72,20 @@
     "pct": 58.3,
     "horizons": {
       "5": {
-        "mean": 0.0009578222562291015,
+        "mean": 0.0009589844097652714,
         "win_rate": 0.5286173633440514
       },
       "20": {
-        "mean": 0.00353141858952817,
+        "mean": 0.003531420488301066,
         "win_rate": 0.5268608414239482
       },
       "60": {
-        "mean": 0.01085819806286759,
+        "mean": 0.010859307762827284,
         "win_rate": 0.5593667546174143
       }
     }
   },
-  "anchor": {
-    "closest_date": "2020-10-27",
-    "closest_fgi": 48.5,
-    "delta": 2.2,
-    "forward_20d_return": 4.6,
-    "detail_table": [
-      {
-        "date": "2016-12-20",
-        "fgi": 48.5,
-        "forward_20": 0.3
-      },
-      {
-        "date": "2024-08-09",
-        "fgi": 48.5,
-        "forward_20": -3.4
-      },
-      {
-        "date": "2020-10-27",
-        "fgi": 48.5,
-        "forward_20": 4.6
-      },
-      {
-        "date": "2017-01-19",
-        "fgi": 48.5,
-        "forward_20": 4.8
-      },
-      {
-        "date": "2023-12-14",
-        "fgi": 48.5,
-        "forward_20": -2.6
-      }
-    ]
-  },
-  "generated_at": "2026-12-08T21:52:01",
+  "anchor": null,
+  "generated_at": "2026-12-09T00:15:04",
   "app_version": "3.9.0"
 }
