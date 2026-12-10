@@ -1,22 +1,22 @@
 {
-  "date": "2026-12-09",
-  "fgi_final": 52.2,
-  "fgi_raw": 52.2,
-  "health_score": 63.3,
-  "zone": "中性",
-  "trend": "↑",
-  "delta": 3.67,
-  "prev_fgi": 48.53,
-  "percentile": 42.0,
-  "percentile_label": "位于历史中部（42%分位）",
+  "date": "2026-12-10",
+  "fgi_final": 38.64,
+  "fgi_raw": 38.64,
+  "health_score": 66.7,
+  "zone": "恐惧",
+  "trend": "→",
+  "delta": 0.0,
+  "prev_fgi": 38.64,
+  "percentile": 10.2,
+  "percentile_label": "低于历史上 90% 的日子（偏低）",
   "extreme_note": "",
   "scores": {
-    "M1": 94.1,
+    "M1": 49.5,
     "M2": null,
     "M3": null,
     "M4": null,
     "S2": null,
-    "S3": 84.3,
+    "S3": 62.4,
     "V1": null,
     "V2": null,
     "V4": null,
@@ -25,14 +25,14 @@
     "F3": null
   },
   "dimensions": {
-    "momentum": 94.1,
-    "sentiment": 84.3,
+    "momentum": 49.5,
+    "sentiment": 62.4,
     "valuation": null,
     "volatility": null,
     "funding": 77.2
   },
   "statuses": {
-    "F1": "degraded",
+    "F1": "forward_fill",
     "F2": "normal",
     "F3": "forward_fill",
     "M1": "normal",
@@ -46,46 +46,40 @@
     "V4": "missing"
   },
   "decision_matrix": {
-    "fgi": 52.20389615931331,
+    "fgi": 38.638240190582096,
     "sentiment_tier": "中性",
-    "pe_pct": 0.6935123042505593,
-    "pb_pct": 0.821917808219178,
-    "valuation_pct": 0.7577150562348687,
+    "pe_pct": 0.685682326621924,
+    "pb_pct": 0.8216957605985037,
+    "valuation_pct": 0.7536890436102138,
     "valuation_tier": "高估",
     "quadrant": "谨慎",
     "advice": "估值偏高，建议谨慎"
   },
   "extreme_signals": {
-    "high": [
-      [
-        "M1",
-        "涨停板家数",
-        94.1
-      ]
-    ],
+    "high": [],
     "low": []
   },
   "zone_context": {
-    "zone": "中性",
-    "n": 1555,
-    "total": 2666,
-    "pct": 58.3,
+    "zone": "恐惧",
+    "n": 311,
+    "total": 2667,
+    "pct": 11.7,
     "horizons": {
       "5": {
-        "mean": 0.0009589844097652714,
-        "win_rate": 0.5286173633440514
+        "mean": -7.376536729042835e-05,
+        "win_rate": 0.5498392282958199
       },
       "20": {
-        "mean": 0.003531420488301066,
-        "win_rate": 0.5268608414239482
+        "mean": 0.004423418055593702,
+        "win_rate": 0.5290322580645161
       },
       "60": {
-        "mean": 0.010859307762827284,
-        "win_rate": 0.5593667546174143
+        "mean": 0.025460741878344236,
+        "win_rate": 0.5522875816993464
       }
     }
   },
   "anchor": null,
-  "generated_at": "2026-12-09T00:15:04",
+  "generated_at": "2026-12-10T00:48:53",
   "app_version": "3.9.0"
 }
