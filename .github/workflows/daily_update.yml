@@ -19,6 +19,7 @@ jobs:
     permissions:
       contents: write
       issues: write   # 用于创建失败通知 Issue
+      actions: read   # 基线回退要读最近一次成功运行的 artifact
     steps:
       - uses: actions/checkout@v4
 
@@ -125,10 +126,19 @@ jobs:
           TARGET_DATE: ${{ steps.date.outputs.target_date }}
         run: python -m fgi.output.daily_run --date "$TARGET_DATE"
 
+      # 巡检：某条上游序列的最后一天离今天太远 = 这条源悄悄停了（V4 QVIX 就是这么没的）。
+      # 只是提醒，不拦写回：把 stale= 交给下面开单。
+      - name: Check source freshness
+        id: freshness
+        if: steps.check.outputs.skip != 'true'
+        continue-on-error: true
+        env:
+          TARGET_DATE: ${{ steps.date.outputs.target_date }}
+        run: python -m fgi.output.freshness --date "$TARGET_DATE" >> "$GITHUB_OUTPUT"
+
       # 失败判定必须在任何写回动作之前完成。
       # failed   = 主计算失败 → 不写任何数据（DB / web data 都不动）
-      # degraded = 补齐步骤失败 → 数据可写回，但要开 issue 提醒人工看
-      - name: Check daily_run outcomes
+      # degraded = 补齐步骤失败 → 数据可写回，但要开 issue 提醒人工看      - name: Check daily_run outcomes
         id: check_result
         if: steps.check.outputs.skip != 'true'
         env:
@@ -202,11 +212,14 @@ jobs:
 
       # 任何一步失败都要开单：原来只挂在 check_result 上，基线拉不到时根本跑不到那一步，整条流水线静默停摆。
       - name: Create issue on failure
-        if: failure() || steps.check_result.outputs.failed == 'true' || steps.check_result.outputs.degraded == 'true'
+        if: failure() || steps.check_result.outputs.failed == 'true' || steps.check_result.outputs.degraded == 'true' || steps.freshness.outputs.stale == 'true'
         env:
           TARGET_DATE: ${{ steps.date.outputs.target_date }}
           FAILED: ${{ steps.check_result.outputs.failed }}
           DEGRADED: ${{ steps.check_result.outputs.degraded }}
+          STALE: ${{ steps.freshness.outputs.stale }}
+          STALE_INDICATORS: ${{ steps.freshness.outputs.stale_indicators }}
+          STALE_DETAIL: ${{ steps.freshness.outputs.stale_detail }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         uses: actions/github-script@v7
         with:
@@ -215,16 +228,27 @@ jobs:
             const runUrl = process.env.RUN_URL;
             const failed = process.env.FAILED === 'true';
             const degraded = process.env.DEGRADED === 'true';
+            const stale = process.env.STALE === 'true';
+            const staleNames = process.env.STALE_INDICATORS || '';
+            const staleDetail = process.env.STALE_DETAIL || '';
             const title = failed
               ? `Daily update failed for ${date} — no data written`
               : degraded
                 ? `Daily update degraded for ${date} — backfill step failed`
-                : `Daily update aborted for ${date} — pipeline step failed`;
+                : stale
+                  ? `Data source stale: ${staleNames}`
+                  : `Daily update aborted for ${date} — pipeline step failed`;
             const body = failed
               ? `daily_run did not succeed, so the DB snapshot and web data were **not** updated (fail-closed).\n\nRun: ${runUrl}`
               : degraded
                 ? `Backfill step did not succeed. Data was written back, but some indicators may still be forward-filled.\n\nRun: ${runUrl}`
-                : `A pipeline step failed before daily_run could be judged (e.g. restoring the DB baseline or uploading the snapshot). No score was written for this run.\n\nRun: ${runUrl}`;
+                : stale
+                  ? `这些上游序列超过 7 个交易日没有新数据，依赖它们的指标会沿用旧值：\n\n${staleDetail
+                      .split(',')
+                      .filter(Boolean)
+                      .map((item) => `- ${item}`)
+                      .join('\n')}\n\n要么修源，要么像 V4 QVIX 那样换口径（ADR-0006）。\n\nRun: ${runUrl}`
+                  : `A pipeline step failed before daily_run could be judged (e.g. restoring the DB baseline or uploading the snapshot). No score was written for this run.\n\nRun: ${runUrl}`;
             const open = await github.rest.issues.listForRepo({
               owner: context.repo.owner,
               repo: context.repo.repo,

@@ -26,6 +26,7 @@ jobs:
     permissions:
       contents: read
       issues: write
+      actions: read  # 基线回退要读最近一次成功运行的 artifact
     steps:
       - uses: actions/checkout@v4
 
@@ -40,13 +41,25 @@ jobs:
           pip install pandas numpy requests pyarrow
           pip install -e . --no-deps
 
-      # 与每日管道同源：DB 基线来自 Release 资产
+      # 与每日管道同源：DB 基线来自 Release 资产；资产被删空时回退到最近一次
+      # 成功运行的 artifact（2026-12-10 的 502 事故，见 daily_update.yml 同段注释）。
       - name: Restore DB baseline
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
         run: |
           mkdir -p data
-          gh release download data-latest --pattern fgi.db --dir data --clobber
+          if gh release download data-latest --pattern fgi.db --dir data --clobber; then
+            echo "baseline: release data-latest"
+          else
+            echo "::warning::data-latest 没有 fgi.db，回退到最近一次成功运行的 artifact"
+            RUN_ID=$(gh run list --workflow daily_update.yml --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+            ARTIFACT=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/artifacts" \
+              --jq '[.artifacts[] | select(.name | startswith("fgi-results-"))] | sort_by(.created_at) | last | .name')
+            gh run download "$RUN_ID" -n "$ARTIFACT" -D data/baseline
+            cp data/baseline/data/fgi.db data/fgi.db
+            echo "baseline: run $RUN_ID artifact $ARTIFACT"
+          fi
           ls -lh data/fgi.db
 
       - name: Run validator
