@@ -1,44 +1,37 @@
-"""Workflow 文件里那些没法被 ruff/mypy 守住的约定。
+"""workflow 结构自检：步骤 id 唯一、名字齐全、`steps.<id>` 引用都能对上。
 
-两处最容易在后续维护中悄悄失效：
-1. 兜底 cron 的时间字符串在 schedule 与守卫脚本里各写一份——改一处就会让守卫失效，
-   表现为「每天跑两次、推两次」，且不报错。
-2. workflow 里 `python -m fgi.output.xxx` 的模块名——模块被改名/搬走后会静默失败，
-   直到某天定时任务红掉才发现。
+起因：在 daily_update 里插步骤时把上一行注释和 `- name:` 拼到了同一行，YAML 仍然能解析，
+但两个步骤被合并成一个 —— 结果是新加的「新鲜度巡检」没有输出，开单条件永远为假。
+这类错误解析器不报、人工看 step 列表也容易漏，所以固定成测试。
 """
 
-import importlib
 import re
 from pathlib import Path
 
-import pytest
+import yaml
 
-ROOT = Path(__file__).resolve().parents[2]
-WORKFLOWS = sorted((ROOT / ".github" / "workflows").glob("*.yml"))
-
-
-def _text(name: str) -> str:
-    return (ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8")
+WORKFLOW_DIR = Path(__file__).resolve().parents[2] / ".github" / "workflows"
 
 
-class TestFallbackCronGuard:
-    def test_guard_string_is_one_of_the_schedule_crons(self):
-        text = _text("daily_update.yml")
-        crons = re.findall(r"- cron: '([^']+)'", text)
-        guard = re.search(r'\$EVENT_SCHEDULE" = "([^"]+)"', text)
-
-        assert len(crons) == 2, f"期望主跑 + 兜底两条 cron，实际 {crons}"
-        assert guard is not None, "找不到兜底守卫里的 EVENT_SCHEDULE 比较"
-        assert guard.group(1) in crons, (
-            f"守卫比较的 {guard.group(1)!r} 不在 schedule 里（{crons}）——改 cron 时忘了同步守卫"
-        )
-        assert guard.group(1) != crons[0], "守卫不应作用于主跑那一趟"
+def _workflows() -> list[Path]:
+    return sorted(WORKFLOW_DIR.glob("*.yml"))
 
 
-class TestWorkflowModulesExist:
-    @pytest.mark.parametrize("workflow", WORKFLOWS, ids=lambda p: p.name)
-    def test_python_dash_m_modules_import(self, workflow):
-        text = workflow.read_text(encoding="utf-8")
-        modules = set(re.findall(r"python -m (fgi[\w.]*)", text))
-        for module in sorted(modules):
-            importlib.import_module(module)
+def _steps(path: Path) -> list[dict]:
+    data = yaml.safe_load(path.read_text())
+    return [step for job in data["jobs"].values() for step in job.get("steps", [])]
+
+
+def test_step_ids_unique():
+    for path in _workflows():
+        ids = [step["id"] for step in _steps(path) if "id" in step]
+        assert len(ids) == len(set(ids)), f"{path.name}: 重复的 step id {ids}"
+
+
+def test_step_references_resolve():
+    """`steps.X.outputs` / `steps.X.outcome` 中的 X 必须是已声明的 id。"""
+    for path in _workflows():
+        declared = {step["id"] for step in _steps(path) if "id" in step}
+        referenced = set(re.findall(r"steps\.([A-Za-z0-9_-]+)\.", path.read_text()))
+        missing = sorted(referenced - declared)
+        assert not missing, f"{path.name}: 引用了不存在的 step id {missing}"

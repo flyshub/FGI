@@ -138,7 +138,8 @@ jobs:
 
       # 失败判定必须在任何写回动作之前完成。
       # failed   = 主计算失败 → 不写任何数据（DB / web data 都不动）
-      # degraded = 补齐步骤失败 → 数据可写回，但要开 issue 提醒人工看      - name: Check daily_run outcomes
+      # degraded = 补齐步骤失败 → 数据可写回，但要开 issue 提醒人工看
+      - name: Check daily_run outcomes
         id: check_result
         if: steps.check.outputs.skip != 'true'
         env:
