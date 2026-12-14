@@ -128,7 +128,7 @@
 
 这些是实现层面已经付出的代价换来的约束，改动前请先确认不会破坏它们。
 
-1. **`data/fgi.db` 不在 git 里**。它是唯一的历史真相（2015 年起的分数、2005 年起的原始数据，上游窗口只覆盖最近几百天，无法重建）。CI 每次运行从 Release `data-latest` 的 `fgi.db` 资产恢复基线，成功后才覆盖回传；本地开发同样需要先下载（见 README「获取数据库基线」）。**不要** `git add data/fgi.db`。
+1. **`data/fgi.db` 不在 git 里**。它是唯一的历史真相（2015 年起的分数、2005 年起的原始数据，上游窗口只覆盖最近几百天，无法重建）。CI 每次运行从 Release `data-latest` 的 `fgi.db` 资产恢复基线，成功后才覆盖回传；本地开发同样需要先下载（见 README「获取数据库基线」）。**不要** `git add data/fgi.db`。该 Release 只有一个资产，而上传是 `--clobber`（先删后传），GitHub 的 release 接口偶发 502 会把它删空（2026-12-10 实际发生，之后每次运行都在「恢复基线」一步失败）——因此上传带重试与传后校验，基线缺失时回退到最近一次成功运行的 artifact（保留 7 天）。
 2. **失败必须可见，不许 fail-open**。`daily_run` 在指标崩溃数 ≥ `ERROR_SUPPRESS_THRESHOLD`（3）时抑制推送并 `exit 1`；**数据源故障不落 `error` 而落 `missing`**，由 `fgi/output/health_gate.py` 的回归判定兜住——某指标此前 3 个**有状态记录的日期**全 `normal`、今天却 `missing`/`error`，且这类指标 ≥2 个时抑制推送（单指标缺失不拦，属正常波动；第一趟不判，`backfill_late` 补完再判）。推送失败 `exit 1`；异常检测自身崩溃按「检测到异常」处理；交易日历不可用时抛错而不是猜工作日。任何新增的 `except` 分支都要保证失败不会被降级成「看起来正常」。
 3. **workflow 的写回步骤在 `check_result` 之后**。`daily_run` 失败时 DB 与 web 数据都不写回，只留 artifact 与 issue。新增写回动作请沿用同一条件。
 4. **依赖只有一个来源：`pyproject.toml`**。`requirements.txt` 只是 `-e .[dev]`。`akshare` 定版（`==`），因为 11 个端点随时可能改字段名；升级要本地真拉一次再提交。

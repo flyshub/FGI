@@ -32,16 +32,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      # 数据库不再提交到仓库：每次从 Release 资产恢复基线，成功跑完后覆盖回传。
-      # 缺失即失败——空库会让当天分数覆盖历史，页面只剩一天数据。
-      - name: Restore DB baseline
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          mkdir -p data
-          gh release download data-latest --pattern fgi.db --dir data --clobber
-          ls -lh data/fgi.db
-
+      # 日期先算出来，后面任何一步失败时告警 Issue 才带得上日期。
       - name: Get target date
         id: date
         env:
@@ -52,6 +43,29 @@ jobs:
           else
             echo "target_date=$(date -u +%Y-%m-%d)" >> $GITHUB_OUTPUT
           fi
+
+      # 数据库不再提交到仓库：每次从 Release 资产恢复基线，成功跑完后覆盖回传。
+      # 缺失即失败——空库会让当天分数覆盖历史，页面只剩一天数据。
+      # 2026-12-10 上传遇到 GitHub 502，--clobber 把唯一资产删空，之后每次运行都在这一步停摆，
+      # 所以资产缺失时回退到最近一次成功运行的 artifact（保留 7 天）；两处都拿不到才报错。
+      - name: Restore DB baseline
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          mkdir -p data
+          if gh release download data-latest --pattern fgi.db --dir data --clobber; then
+            echo "baseline: release data-latest"
+          else
+            echo "::warning::data-latest 没有 fgi.db，回退到最近一次成功运行的 artifact"
+            RUN_ID=$(gh run list --workflow daily_update.yml --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+            ARTIFACT=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/artifacts" \
+              --jq '[.artifacts[] | select(.name | startswith("fgi-results-"))] | sort_by(.created_at) | last | .name')
+            gh run download "$RUN_ID" -n "$ARTIFACT" -D data/baseline
+            cp data/baseline/data/fgi.db data/fgi.db
+            echo "baseline: run $RUN_ID artifact $ARTIFACT"
+          fi
+          ls -lh data/fgi.db
 
       # 决定这一趟要不要真的算：
       #   1. 周末直接跳过（精确交易日判断由 daily_run 内部完成）
@@ -154,11 +168,25 @@ jobs:
             git push
           fi
 
+      # GitHub 的 release 资产接口偶发 502，而 --clobber 是「先删后传」，502 会把唯一资产删空
+      # （2026-12-10 实际发生过，导致后续运行全部拿不到基线）。这里重试并在传完后校验资产存在。
       - name: Upload DB snapshot to release
         if: steps.check.outputs.skip != 'true' && steps.check_result.outputs.failed != 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload data-latest data/fgi.db --clobber
+        run: |
+          for attempt in 1 2 3; do
+            if gh release upload data-latest data/fgi.db --clobber; then
+              break
+            fi
+            echo "::warning::release upload attempt $attempt failed"
+            sleep 20
+          done
+          COUNT=$(gh release view data-latest --json assets --jq '[.assets[] | select(.name == "fgi.db")] | length')
+          if [ "$COUNT" != "1" ]; then
+            echo "::error::data-latest 中没有 fgi.db（重试后仍未上传成功）"
+            exit 1
+          fi
 
       - name: Upload run artifacts
         if: always() && steps.check.outputs.skip != 'true'
@@ -172,8 +200,9 @@ jobs:
             output/
           retention-days: 7
 
+      # 任何一步失败都要开单：原来只挂在 check_result 上，基线拉不到时根本跑不到那一步，整条流水线静默停摆。
       - name: Create issue on failure
-        if: steps.check_result.outputs.failed == 'true' || steps.check_result.outputs.degraded == 'true'
+        if: failure() || steps.check_result.outputs.failed == 'true' || steps.check_result.outputs.degraded == 'true'
         env:
           TARGET_DATE: ${{ steps.date.outputs.target_date }}
           FAILED: ${{ steps.check_result.outputs.failed }}
@@ -182,16 +211,31 @@ jobs:
         uses: actions/github-script@v7
         with:
           script: |
-            const date = process.env.TARGET_DATE;
+            const date = process.env.TARGET_DATE || 'unknown date';
             const runUrl = process.env.RUN_URL;
             const failed = process.env.FAILED === 'true';
+            const degraded = process.env.DEGRADED === 'true';
             const title = failed
               ? `Daily update failed for ${date} — no data written`
-              : `Daily update degraded for ${date} — backfill step failed`;
+              : degraded
+                ? `Daily update degraded for ${date} — backfill step failed`
+                : `Daily update aborted for ${date} — pipeline step failed`;
             const body = failed
               ? `daily_run did not succeed, so the DB snapshot and web data were **not** updated (fail-closed).\n\nRun: ${runUrl}`
-              : `Backfill step did not succeed. Data was written back, but some indicators may still be forward-filled.\n\nRun: ${runUrl}`;
-            github.rest.issues.create({
+              : degraded
+                ? `Backfill step did not succeed. Data was written back, but some indicators may still be forward-filled.\n\nRun: ${runUrl}`
+                : `A pipeline step failed before daily_run could be judged (e.g. restoring the DB baseline or uploading the snapshot). No score was written for this run.\n\nRun: ${runUrl}`;
+            const open = await github.rest.issues.listForRepo({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: 'open',
+              per_page: 100,
+            });
+            if (open.data.some((issue) => issue.title === title)) {
+              core.info(`issue already open: ${title}`);
+              return;
+            }
+            await github.rest.issues.create({
               owner: context.repo.owner,
               repo: context.repo.repo,
               title,
