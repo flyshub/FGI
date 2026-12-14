@@ -1,19 +1,29 @@
 """V4Calculator 单元测试。
 
-口径：2026-12-15 起为「上证综指 20 日年化已实现波动率」代理，之前为 QVIX（冻结）。
+口径：QVIX 为主（DB-first，只补当天），QVIX 长期停更时当日用 20 日已实现波动率兜底。
 """
 
 import math
 import tempfile
+from datetime import datetime, timedelta
 from pathlib import Path
+from typing import cast
+from zoneinfo import ZoneInfo
 
 import numpy as np
 import pandas as pd
 import pytest
 
-from fgi.calculator.valuation.v4 import CUTOVER_DATE, RV_WINDOW, V4Calculator
+from fgi.calculator.valuation.v4 import (
+    RV_FALLBACK_AFTER_DAYS,
+    RV_WINDOW,
+    V4Calculator,
+)
+from fgi.collector.base import DataSourceResult, DataSourceStatus
 from fgi.collector.fallback import DataSourceManager
 from fgi.storage.database import Database
+
+TODAY = datetime.now(ZoneInfo("Asia/Shanghai")).date().isoformat()
 
 
 @pytest.fixture
@@ -27,10 +37,28 @@ def db():
     path.unlink(missing_ok=True)
 
 
+class StubManager:
+    """记录取数调用；不碰网络。"""
+
+    def __init__(self, result: DataSourceResult | None = None):
+        self.result = result
+        self.calls: list[tuple[str, str, tuple]] = []
+
+    def fetch(self, indicator: str, method: str, *args) -> DataSourceResult:
+        self.calls.append((indicator, method, args))
+        if self.result is None:
+            return DataSourceResult(None, DataSourceStatus.FAILED, "stub", "no data")
+        return self.result
+
+
 @pytest.fixture
-def v4_calculator(db):
-    # V4 代理口径不再有数据源：DataManager 留空即可。
-    return V4Calculator(DataSourceManager(), db)
+def manager():
+    return StubManager()
+
+
+@pytest.fixture
+def v4_calculator(db, manager):
+    return V4Calculator(cast(DataSourceManager, manager), db)
 
 
 def _seed(db, key: str, series: pd.Series) -> None:
@@ -39,18 +67,136 @@ def _seed(db, key: str, series: pd.Series) -> None:
     db.commit()
 
 
-def _business_days(n: int, start: str = "2018-01-01") -> pd.Index:
-    return pd.date_range(start, periods=n, freq="B").strftime("%Y-%m-%d")
+def _business_days(n: int, end: str) -> pd.Index:
+    return pd.date_range(end=end, periods=n, freq="B").strftime("%Y-%m-%d")
 
 
-def _index_closes(n: int, end: str = CUTOVER_DATE) -> pd.Series:
-    """温和上涨、有小波动的指数收盘序列（避免滚动百分位退化），末尾落在 end。"""
+def _qvix_series(n: int = 1300, end: str = TODAY) -> pd.Series:
+    dates = _business_days(n, end=end)
+    values = 18.0 + 5.0 * np.sin(np.linspace(0, 8 * np.pi, n))
+    return pd.Series(values, index=dates)
+
+
+def _index_closes(n: int = 1300, end: str = TODAY) -> pd.Series:
     rng = np.random.default_rng(42)
     rets = rng.normal(0.0002, 0.008, n)
     return pd.Series(
         3000.0 * np.exp(np.cumsum(rets)),
-        index=pd.date_range(end=end, periods=n, freq="B").strftime("%Y-%m-%d"),
+        index=_business_days(n, end=end),
     )
+
+
+class TestQvixPath:
+    """主口径：库内 QVIX 序列 + 反向滚动百分位。"""
+
+    def test_reads_db_and_skips_fetch_when_today_present(self, v4_calculator, db, manager):
+        qvix = _qvix_series()
+        _seed(db, "v4_qvix", qvix)
+
+        result = v4_calculator.run(TODAY)
+
+        assert result["status"] == "normal"
+        assert 0 <= result["v4"] <= 100
+        assert manager.calls == [], "库里已有当天值，不应再取数"
+        scores = db.get_scores(TODAY, TODAY)
+        assert len(scores) == 1 and scores.iloc[0]["V4"] == pytest.approx(result["v4"])
+
+    def test_fetches_today_when_missing(self, v4_calculator, db, manager):
+        qvix = _qvix_series()[:-1]
+        _seed(db, "v4_qvix", qvix)
+        manager.result = DataSourceResult(
+            pd.DataFrame({"date": [TODAY], "close": [14.75]}),
+            DataSourceStatus.HEALTHY,
+            "optbbs",
+        )
+
+        result = v4_calculator.run(TODAY)
+
+        assert result["status"] == "normal"
+        assert manager.calls == [("v4_vol", "fetch_qvix", (TODAY, TODAY))]
+        stored = db.get_raw_data("v4_qvix", TODAY, TODAY)
+        assert len(stored) == 1 and float(stored.iloc[0]["value"]) == pytest.approx(14.75)
+
+    def test_fetch_failure_leaves_missing(self, v4_calculator, db):
+        _seed(db, "v4_qvix", _qvix_series()[:-1])
+
+        result = v4_calculator.run(TODAY)
+
+        # 近端停更未到阈值：交给 forward-fill，不写代理
+        assert result["status"] == "missing"
+        assert db.get_raw_data("v4_rv", TODAY, TODAY).empty
+
+    def test_qvix_spike_yields_low_score(self, v4_calculator, db, manager):
+        qvix = _qvix_series()
+        spike = pd.Series(np.linspace(18.0, 60.0, 40), index=qvix.index[-40:])
+        qvix = pd.concat([qvix[:-40], spike])
+        _seed(db, "v4_qvix", qvix)
+
+        result = v4_calculator.run(TODAY)
+
+        assert result["status"] == "normal"
+        assert result["v4"] < 10
+
+    def test_insufficient_history_missing(self, v4_calculator, db, manager):
+        _seed(db, "v4_qvix", _qvix_series(n=120))
+
+        assert v4_calculator.run(TODAY)["status"] == "missing"
+
+    def test_does_not_refetch_historical_dates(self, v4_calculator, db, manager):
+        """回填历史日期时库里有值就用库里的；只有缺当天才取数。"""
+        qvix = _qvix_series()
+        _seed(db, "v4_qvix", qvix)
+        old = qvix.index[-30]
+
+        assert v4_calculator.run(old)["status"] == "normal"
+        assert manager.calls == []
+
+
+class TestProxyFallback:
+    """兜底：仅当天、且 QVIX 长期停更时，才改用 20 日已实现波动率。"""
+
+    def test_long_outage_substitutes_rv(self, v4_calculator, db, manager):
+        stale_end = (
+            (datetime.fromisoformat(TODAY) - timedelta(days=RV_FALLBACK_AFTER_DAYS + 5))
+            .date()
+            .isoformat()
+        )
+        _seed(db, "v4_qvix", _qvix_series(end=stale_end))
+        closes = _index_closes()
+        _seed(db, "m3_close", closes)
+
+        result = v4_calculator.run(TODAY)
+
+        assert result["status"] == "substituted"
+        assert 0 <= result["v4"] <= 100
+        assert not db.get_raw_data("v4_rv", TODAY, TODAY).empty
+        assert dict(db.get_indicator_status(TODAY))["v4"] == "substituted"
+
+    def test_never_substitutes_historical_dates(self, v4_calculator, db, manager):
+        """历史缺口只用 missing 表示，不拿代理回填，否则分数会来回跳。"""
+        stale_end = (datetime.fromisoformat(TODAY) - timedelta(days=400)).date().isoformat()
+        _seed(db, "v4_qvix", _qvix_series(end=stale_end))
+        _seed(db, "m3_close", _index_closes())
+        old = (datetime.fromisoformat(TODAY) - timedelta(days=30)).date().isoformat()
+
+        assert v4_calculator.run(old)["status"] == "missing"
+
+    def test_short_outage_does_not_substitute(self, v4_calculator, db, manager):
+        short_end = (datetime.fromisoformat(TODAY) - timedelta(days=3)).date().isoformat()
+        _seed(db, "v4_qvix", _qvix_series(end=short_end))
+        _seed(db, "m3_close", _index_closes())
+
+        assert v4_calculator.run(TODAY)["status"] == "missing"
+
+    def test_outage_without_index_data_missing(self, v4_calculator, db, manager):
+        stale_end = (
+            (datetime.fromisoformat(TODAY) - timedelta(days=RV_FALLBACK_AFTER_DAYS + 5))
+            .date()
+            .isoformat()
+        )
+        _seed(db, "v4_qvix", _qvix_series(end=stale_end))
+
+        assert v4_calculator.run(TODAY)["status"] == "missing"
 
 
 class TestRealizedVolatility:
@@ -75,89 +221,3 @@ class TestRealizedVolatility:
         rv = v4_calculator.calculate_realized_volatility(closes)
         assert rv.iloc[:RV_WINDOW].isna().all()
         assert not math.isnan(rv.iloc[RV_WINDOW])
-
-
-class TestProxyPath:
-    """CUTOVER_DATE 之后：20 日已实现波动率 + 反向百分位。"""
-
-    def test_run_normal_and_writes_rv(self, v4_calculator, db):
-        closes = _index_closes(1300)
-        _seed(db, "m3_close", closes)
-        target = closes.index[-1]
-
-        result = v4_calculator.run(target)
-
-        assert result["status"] == "normal"
-        assert 0 <= result["v4"] <= 100
-        scores = db.get_scores(target, target)
-        assert len(scores) == 1 and scores.iloc[0]["V4"] == pytest.approx(result["v4"])
-        rv_rows = db.get_raw_data("v4_rv", target, target)
-        assert len(rv_rows) == 1 and 0 < rv_rows.iloc[0]["value"] < 200
-
-    def test_volatility_spike_yields_low_score(self, v4_calculator, db):
-        """末尾剧烈震荡 → 已实现波动率冲到历史高位 → 反向得分接近 0。"""
-        closes = _index_closes(1300)
-        dates = closes.index
-        spiked = closes.copy()
-        # 恒定涨跌不算波动（样本标准差为 0），必须用大幅来回震荡。
-        rng = np.random.default_rng(7)
-        big = rng.normal(0.0, 0.035, 40)
-        spiked.iloc[-40:] = closes.iloc[-41] * np.exp(np.cumsum(big))
-        _seed(db, "m3_close", spiked)
-
-        result = v4_calculator.run(dates[-1])
-
-        assert result["status"] == "normal"
-        assert result["v4"] < 10, f"波动率飙升应得低分，实际 {result['v4']}"
-
-    def test_insufficient_history_missing(self, v4_calculator, db):
-        closes = _index_closes(120)  # 不足 252 个百分位样本
-        _seed(db, "m3_close", closes)
-        result = v4_calculator.run(closes.index[-1])
-        assert result["status"] == "missing"
-
-    def test_no_index_data_missing(self, v4_calculator):
-        result = v4_calculator.run("2026-12-16")
-        assert result["status"] == "missing"
-
-    def test_cutover_date_uses_proxy(self, v4_calculator, db):
-        assert CUTOVER_DATE == "2026-12-15"
-        closes = _index_closes(1300, end=CUTOVER_DATE)
-        _seed(db, "m3_close", closes)
-        result = v4_calculator.run(CUTOVER_DATE)
-        assert result["status"] == "normal"
-
-
-class TestLegacyPath:
-    """CUTOVER_DATE 之前：QVIX 口径，只读冻结的历史，不联网。"""
-
-    def test_legacy_reads_frozen_qvix(self, v4_calculator, db):
-        dates = _business_days(1300, start="2018-01-01")
-        n = len(dates)
-        qvix = pd.Series(18.0 + 5.0 * np.sin(np.linspace(0, 8 * np.pi, n)), index=dates)
-        _seed(db, "v4_qvix", qvix)
-
-        target = dates[-1]
-        assert target < CUTOVER_DATE
-
-        result = v4_calculator.run(target)
-
-        assert result["status"] == "normal"
-        assert 0 <= result["v4"] <= 100
-        # legacy 分支不写代理序列
-        assert db.get_raw_data("v4_rv", target, target).empty
-
-    def test_legacy_qvix_spike_yields_low_score(self, v4_calculator, db):
-        dates = _business_days(1400, start="2018-01-01")
-        n = len(dates)
-        baseline = 18.0 + np.sin(np.linspace(0, 4 * np.pi, n - 100))
-        spike = np.linspace(18, 60, 100)
-        _seed(db, "v4_qvix", pd.Series(np.concatenate([baseline, spike]), index=dates))
-
-        result = v4_calculator.run(dates[-1])
-
-        assert result["status"] == "normal"
-        assert result["v4"] < 10
-
-    def test_legacy_without_qvix_missing(self, v4_calculator):
-        assert v4_calculator.run("2026-12-14")["status"] == "missing"

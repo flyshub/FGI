@@ -26,6 +26,7 @@ DEFAULT_CHAINS: dict[str, list[str]] = {
     "v1_pe": ["akshare"],
     "v1_bond": ["akshare"],
     "v1_pb": ["akshare"],
+    "v4_vol": ["akshare"],
     "f1_margin": ["akshare"],
     "f1_market_cap": ["akshare"],
     "f2_fund_position": ["akshare"],

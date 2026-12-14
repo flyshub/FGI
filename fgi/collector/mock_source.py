@@ -196,6 +196,13 @@ class MockSource(DataSource):
         )
         return DataSourceResult(df, DataSourceStatus.HEALTHY, self._name)
 
+    def fetch_qvix(self, start_date: str, end_date: str) -> DataSourceResult:
+        """当日一个点：真实源（optbbs 分钟文件）只提供当天收盘。"""
+        if not self._healthy:
+            return DataSourceResult(None, DataSourceStatus.FAILED, self._name, "Mock failure")
+        df = pd.DataFrame({"date": [end_date], "close": [20.0]})
+        return DataSourceResult(df, DataSourceStatus.HEALTHY, self._name)
+
     def fetch_bond_yield(self, start_date: str, end_date: str) -> DataSourceResult:
         if not self._healthy:
             return DataSourceResult(None, DataSourceStatus.FAILED, self._name, "Mock failure")
