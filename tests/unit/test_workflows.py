@@ -35,3 +35,13 @@ def test_step_references_resolve():
         referenced = set(re.findall(r"steps\.([A-Za-z0-9_-]+)\.", path.read_text()))
         missing = sorted(referenced - declared)
         assert not missing, f"{path.name}: 引用了不存在的 step id {missing}"
+
+
+def test_xcheck_step_wired_to_issue_condition():
+    """交叉校验的输出必须真的接在开单条件上（否则检查了也没人看）。"""
+    data = yaml.safe_load((WORKFLOW_DIR / "daily_update.yml").read_text())
+    steps = [s for job in data["jobs"].values() for s in job.get("steps", [])]
+    xcheck = next((s for s in steps if s.get("id") == "qvix_xcheck"), None)
+    assert xcheck is not None
+    issue_step = next(s for s in steps if s.get("name") == "Create issue on failure")
+    assert "steps.qvix_xcheck.outputs.mismatch" in issue_step["if"]

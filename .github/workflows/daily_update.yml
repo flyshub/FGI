@@ -136,6 +136,16 @@ jobs:
           TARGET_DATE: ${{ steps.date.outputs.target_date }}
         run: python -m fgi.output.freshness --date "$TARGET_DATE" >> "$GITHUB_OUTPUT"
 
+      # 交叉校验：用上交所官方逐合约 IV 复刻 30 天 ATM 波动率，与库里当天 QVIX 比对。
+      # QVIX 是论坛自算指数、无第二方核对（ADR-0006），偏离超阈值就开单；只是提醒，不拦写回。
+      - name: Cross-check QVIX against SSE official IV
+        id: qvix_xcheck
+        if: steps.check.outputs.skip != 'true'
+        continue-on-error: true
+        env:
+          TARGET_DATE: ${{ steps.date.outputs.target_date }}
+        run: python -m fgi.output.qvix_crosscheck --date "$TARGET_DATE" >> "$GITHUB_OUTPUT"
+
       # 失败判定必须在任何写回动作之前完成。
       # failed   = 主计算失败 → 不写任何数据（DB / web data 都不动）
       # degraded = 补齐步骤失败 → 数据可写回，但要开 issue 提醒人工看
@@ -213,7 +223,7 @@ jobs:
 
       # 任何一步失败都要开单：原来只挂在 check_result 上，基线拉不到时根本跑不到那一步，整条流水线静默停摆。
       - name: Create issue on failure
-        if: failure() || steps.check_result.outputs.failed == 'true' || steps.check_result.outputs.degraded == 'true' || steps.freshness.outputs.stale == 'true'
+        if: failure() || steps.check_result.outputs.failed == 'true' || steps.check_result.outputs.degraded == 'true' || steps.freshness.outputs.stale == 'true' || steps.qvix_xcheck.outputs.mismatch == 'true'
         env:
           TARGET_DATE: ${{ steps.date.outputs.target_date }}
           FAILED: ${{ steps.check_result.outputs.failed }}
@@ -221,6 +231,8 @@ jobs:
           STALE: ${{ steps.freshness.outputs.stale }}
           STALE_INDICATORS: ${{ steps.freshness.outputs.stale_indicators }}
           STALE_DETAIL: ${{ steps.freshness.outputs.stale_detail }}
+          XCHECK_MISMATCH: ${{ steps.qvix_xcheck.outputs.mismatch }}
+          XCHECK_DETAIL: ${{ steps.qvix_xcheck.outputs.crosscheck_detail }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         uses: actions/github-script@v7
         with:
@@ -232,13 +244,17 @@ jobs:
             const stale = process.env.STALE === 'true';
             const staleNames = process.env.STALE_INDICATORS || '';
             const staleDetail = process.env.STALE_DETAIL || '';
+            const xcheck = process.env.XCHECK_MISMATCH === 'true';
+            const xcheckDetail = process.env.XCHECK_DETAIL || '';
             const title = failed
               ? `Daily update failed for ${date} — no data written`
               : degraded
                 ? `Daily update degraded for ${date} — backfill step failed`
                 : stale
                   ? `Data source stale: ${staleNames}`
-                  : `Daily update aborted for ${date} — pipeline step failed`;
+                  : xcheck
+                    ? 'V4 QVIX 与上交所官方 IV 交叉校验偏离'
+                    : `Daily update aborted for ${date} — pipeline step failed`;
             const body = failed
               ? `daily_run did not succeed, so the DB snapshot and web data were **not** updated (fail-closed).\n\nRun: ${runUrl}`
               : degraded
@@ -249,7 +265,9 @@ jobs:
                       .filter(Boolean)
                       .map((item) => `- ${item}`)
                       .join('\n')}\n\n要么修源，要么像 V4 QVIX 那样换口径（ADR-0006）。\n\nRun: ${runUrl}`
-                  : `A pipeline step failed before daily_run could be judged (e.g. restoring the DB baseline or uploading the snapshot). No score was written for this run.\n\nRun: ${runUrl}`;
+                  : xcheck
+                    ? `${date} 的上交所官方逐合约 IV 复刻 30 天 ATM 波动率与库内 QVIX 相差超过阈值（见 ADR-0006）：\n\n- ${xcheckDetail}\n\n说明 QVIX 上游（optbbs）可能停更/损坏/改了算法，或 SSE 侧有异常。数据已照常写入，但 V4 需要人工核对；不会自动改数。\n\nRun: ${runUrl}`
+                    : `A pipeline step failed before daily_run could be judged (e.g. restoring the DB baseline or uploading the snapshot). No score was written for this run.\n\nRun: ${runUrl}`;
             const open = await github.rest.issues.listForRepo({
               owner: context.repo.owner,
               repo: context.repo.repo,
