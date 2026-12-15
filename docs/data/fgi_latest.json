@@ -1,38 +1,38 @@
 {
-  "date": "2026-12-14",
-  "fgi_final": 55.71,
-  "fgi_raw": 55.71,
-  "health_score": 96.7,
+  "date": "2026-12-15",
+  "fgi_final": 49.08,
+  "fgi_raw": 49.08,
+  "health_score": 93.3,
   "zone": "中性",
-  "trend": "→",
-  "delta": null,
-  "prev_fgi": null,
-  "percentile": 54.3,
-  "percentile_label": "位于历史中部（54%分位）",
+  "trend": "↓",
+  "delta": -6.63,
+  "prev_fgi": 55.71,
+  "percentile": 32.2,
+  "percentile_label": "位于历史中下区域（32%分位）",
   "extreme_note": "",
   "scores": {
-    "M1": 44.2,
-    "M2": 76.7,
-    "M3": 32.3,
-    "M4": 39.2,
-    "S2": 10.0,
-    "S3": 57.0,
-    "V1": 45.8,
-    "V2": 77.7,
-    "V4": 88.1,
+    "M1": 28.9,
+    "M2": 40.0,
+    "M3": 32.2,
+    "M4": 21.9,
+    "S2": 7.1,
+    "S3": 44.9,
+    "V1": 43.4,
+    "V2": 72.2,
+    "V4": 88.0,
     "F1": null,
     "F2": 66.6,
-    "F3": 57.6
+    "F3": 37.8
   },
   "dimensions": {
-    "momentum": 48.1,
-    "sentiment": 33.5,
-    "valuation": 61.7,
-    "volatility": 88.1,
-    "funding": 62.1
+    "momentum": 30.7,
+    "sentiment": 26.0,
+    "valuation": 57.8,
+    "volatility": 88.0,
+    "funding": 52.2
   },
   "statuses": {
-    "F1": "forward_fill",
+    "F1": "degraded",
     "F2": "normal",
     "F3": "normal",
     "M1": "normal",
@@ -46,11 +46,11 @@
     "V4": "normal"
   },
   "decision_matrix": {
-    "fgi": 55.71290366987039,
+    "fgi": 49.07965050142312,
     "sentiment_tier": "中性",
-    "pe_pct": 0.7061452513966481,
-    "pb_pct": 0.82125,
-    "valuation_pct": 0.7636976256983241,
+    "pe_pct": 0.6983240223463687,
+    "pb_pct": 0.8210262828535669,
+    "valuation_pct": 0.7596751525999679,
     "valuation_tier": "高估",
     "quadrant": "谨慎",
     "advice": "估值偏高，建议谨慎"
@@ -60,70 +60,38 @@
       [
         "V4",
         "期权隐含波动率",
-        88.1
+        88.0
       ]
     ],
     "low": [
       [
         "S2",
         "股吧热度",
-        10.0
+        7.1
       ]
     ]
   },
   "zone_context": {
     "zone": "中性",
-    "n": 1557,
-    "total": 2670,
+    "n": 1558,
+    "total": 2671,
     "pct": 58.3,
     "horizons": {
       "5": {
-        "mean": 0.0009500457510240826,
-        "win_rate": 0.5279383429672447
+        "mean": 0.0009473144524950717,
+        "win_rate": 0.527599486521181
       },
       "20": {
-        "mean": 0.0035284739802123257,
-        "win_rate": 0.5264857881136951
+        "mean": 0.003533936713029508,
+        "win_rate": 0.526791478373144
       },
       "60": {
-        "mean": 0.010692473343411647,
-        "win_rate": 0.5582620144832127
+        "mean": 0.010641790696591174,
+        "win_rate": 0.5578947368421052
       }
     }
   },
-  "anchor": {
-    "closest_date": "2016-10-28",
-    "closest_fgi": 55.7,
-    "delta": 0.7,
-    "forward_20d_return": 5.1,
-    "detail_table": [
-      {
-        "date": "2016-10-28",
-        "fgi": 55.7,
-        "forward_20": 5.1
-      },
-      {
-        "date": "2020-02-19",
-        "fgi": 55.7,
-        "forward_20": -8.3
-      },
-      {
-        "date": "2023-06-29",
-        "fgi": 55.7,
-        "forward_20": 1.1
-      },
-      {
-        "date": "2022-07-13",
-        "fgi": 55.7,
-        "forward_20": -1.7
-      },
-      {
-        "date": "2016-10-14",
-        "fgi": 55.7,
-        "forward_20": 4.3
-      }
-    ]
-  },
-  "generated_at": "2026-12-14T14:27:34",
+  "anchor": null,
+  "generated_at": "2026-12-15T13:11:30",
   "app_version": "3.9.0"
 }
