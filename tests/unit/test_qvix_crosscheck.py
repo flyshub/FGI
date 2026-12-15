@@ -133,6 +133,7 @@ class TestRunCheck:
         result = qc.run_check(db, "2026-12-14", fetch=lambda date: _two_expiry_rows())
         assert result["checked"] is False
         assert result["mismatch"] is False
+        assert result["sse_error"] is False
         assert "qvix" in result["reason"]
 
     @pytest.mark.parametrize(
@@ -153,6 +154,7 @@ class TestRunCheck:
         result = qc.run_check(db, "2026-12-14", fetch=boom)
         assert result["checked"] is False
         assert result["mismatch"] is False
+        assert result["sse_error"] is True
         assert result["reason"].startswith("sse unavailable:")
 
     def test_empty_sse_rows_skipped(self, db):
@@ -160,6 +162,7 @@ class TestRunCheck:
         db.commit()
         result = qc.run_check(db, "2026-12-14", fetch=lambda date: [])
         assert result["checked"] is False
+        assert result["sse_error"] is True
         assert "no rows" in result["reason"]
 
     def test_insufficient_contracts_skipped(self, db):
@@ -167,6 +170,7 @@ class TestRunCheck:
         db.commit()
         result = qc.run_check(db, "2026-12-14", fetch=lambda date: _chain("2701", 14.0, 16.0))
         assert result["checked"] is False
+        assert result["sse_error"] is True
         assert "enough" in result["reason"]
 
     def test_schema_break_propagates_not_swallowed(self, db):
@@ -190,6 +194,7 @@ class TestMain:
         assert rc == 0
         assert "mismatch=true" in out
         assert "checked=true" in out
+        assert "sse_error=false" in out
         assert "qvix=9.00" in out and "sse=13.80" in out and "diff=+4.80" in out
 
     def test_skip_is_observable_in_output_and_log(self, db, monkeypatch, capsys, caplog):
@@ -202,5 +207,6 @@ class TestMain:
         assert rc == 0
         assert "mismatch=false" in out
         assert "checked=false" in out
+        assert "sse_error=true" in out
         assert "crosscheck_detail=skipped:sse returned no rows" in out
         assert "skipped" in caplog.text

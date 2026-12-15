@@ -45,6 +45,7 @@ def test_xcheck_step_wired_to_issue_condition():
     assert xcheck is not None
     issue_step = next(s for s in steps if s.get("name") == "Create issue on failure")
     assert "steps.qvix_xcheck.outputs.mismatch" in issue_step["if"]
+    assert "steps.qvix_xcheck.outputs.sse_error" in issue_step["if"]
 
 
 def test_xcheck_step_failures_are_visible():
@@ -54,6 +55,20 @@ def test_xcheck_step_failures_are_visible():
     xcheck = next((s for s in steps if s.get("id") == "qvix_xcheck"), None)
     assert xcheck is not None
     assert xcheck.get("continue-on-error") in (None, False)
+    # 交叉校验只提醒、不改数据：必须放在写回（web / DB 快照 / artifact）之后，崩溃不拦当天写回
+    names = [s.get("name") or s.get("id") or "" for s in steps]
+    assert names.index("Export web data") < names.index("Cross-check QVIX against SSE official IV")
+    assert names.index("Upload DB snapshot to release") < names.index(
+        "Cross-check QVIX against SSE official IV"
+    )
+    assert names.index("Upload run artifacts") < names.index(
+        "Cross-check QVIX against SSE official IV"
+    )
+    assert names.index("Cross-check QVIX against SSE official IV") < names.index(
+        "Create issue on failure"
+    )
+    # 交叉校验在 check_result 之后，所以不能依赖 check_result（需在 ordering 中将 check_result 置于前）
+    assert "steps.check_result.outputs.failed" in xcheck["if"]
 
 
 def test_issue_branch_distinguishes_pipeline_failure_from_xcheck():
@@ -62,9 +77,14 @@ def test_issue_branch_distinguishes_pipeline_failure_from_xcheck():
     steps = [s for job in data["jobs"].values() for s in job.get("steps", [])]
     issue_step = next(s for s in steps if s.get("name") == "Create issue on failure")
     assert issue_step["env"]["PIPELINE_FAILED"] == "${{ steps.pipeline.outputs.failed }}"
+    assert issue_step["env"]["XCHECK_SSE_ERROR"] == "${{ steps.qvix_xcheck.outputs.sse_error }}"
     mark = next(s for s in steps if s.get("id") == "pipeline")
     assert mark["if"] == "failure()"
     assert "failed=true" in mark["run"]
     script = issue_step["with"]["script"]
     assert "const aborted = process.env.PIPELINE_FAILED === 'true';" in script
-    assert script.index("else if (aborted)") < script.index("else if (xcheck)")
+    assert "else if (!aborted)" in script
+    assert script.index("else if (!aborted)") < script.index("else if (xcheck)")
+    assert script.index("else if (xcheck)") < script.index("else if (sseError)")
+    assert "else if (aborted)" not in script
+    assert "else {" not in script  # 无死分支：默认即 pipeline aborted 文案

@@ -72,14 +72,21 @@ V4（波动率维度，权重 20%）是 50ETF 期权隐含波动率 QVIX 的 5 �
    不参与打分。阈值依据：2026-08~11 共 70 个交易日实测 |SSE 复刻 − QVIX| 中位 0.76、p95 2.34、
    最大 2.90，系统偏 −0.80（复刻法不做偏度加权，ADR-0004 也不允许拿它回填历史），取 4.0 分留出
    正常波动；2026-12-14 实测 SSE 复刻 14.14 vs QVIX 14.75（差 −0.61）。
-8. **校验的异常口径（2026-12-15 审查后修订）**：网络/HTTP/坏 JSON（`requests.RequestException`、
-   `ValueError`）、SSE 无行、合约不足、当天无 QVIX → 跳过并记 `logger.warning` + 输出
-   `checked=false`（日志可区分「已校验」与「跳过」，不再静默）；返回结构异常（缺
-   `CONTRACT_ID`/字段缺失）**不吞**，异常向上抛。workflow 的交叉校验步骤**不设
-   `continue-on-error`**，步骤崩溃会让 job 失败并由 `failure()` 开单。issue 级联把
-   pipeline 失败（`Mark pipeline failure` 步骤在 `if: failure()` 时输出 `failed=true`，因 env 中不能用
-   `failure()` 表达式）放在 `stale`/`xcheck` 之前，流水线自身失败不会再误落进
-   xcheck 分支（其正文会声称数据已写入）。
+8. **校验的异常口径（2026-12-15 审查后修订）**：
+   - 步骤放在所有写回步骤（export web data / commit / upload DB snapshot / upload artifacts）**之后**、
+     开单步骤之前：只提醒、不改数据，崩溃也不拦当天写回（崩溃时 web/DB 已写入）。
+   - 网络/HTTP/坏 JSON（`requests.RequestException`、`ValueError`）、SSE 无行、合约不足 →
+     输出 `checked=false` + `sse_error=true` + warning 日志，workflow 用独立标题
+     「V4 QVIX 交叉校验无法执行（上交所 IV 接口异常）」开 issue：不误报成偏离告警，也不静默；
+     连续不可用由固定标题去重。
+   - 当天库里没有 QVIX（如主源缺失）→ 仅跳过并记日志，不触发开单（缺失由 daily_status /
+     freshness 负责）。
+   - 返回结构异常（缺 `CONTRACT_ID`/字段缺失）**不吞**，异常向上抛：步骤不设
+     `continue-on-error`，崩溃让 job 失败并由 `failure()` 开单。
+   - issue 级联把 pipeline 失败（`Mark pipeline failure` 步骤在 `if: failure()` 时输出
+     `failed=true`，因 env 中不能用 `failure()` 表达式）放在 `stale`/`xcheck`/`sse_error` 之前，
+     流水线自身失败不会再误落进 xcheck 分支（其正文会声称数据已写入）；无死分支默认即
+     pipeline aborted 文案。
 
 ## 已知影响与取舍
 

@@ -136,16 +136,6 @@ jobs:
           TARGET_DATE: ${{ steps.date.outputs.target_date }}
         run: python -m fgi.output.freshness --date "$TARGET_DATE" >> "$GITHUB_OUTPUT"
 
-      # 交叉校验：用上交所官方逐合约 IV 复刻 30 天 ATM 波动率，与库里当天 QVIX 比对。
-      # QVIX 是论坛自算指数、无第二方核对（ADR-0006），偏离超阈值就开单；只是提醒，不拦写回。
-      # 不设 continue-on-error：网络类故障在脚本里显式跳过（日志记 skipped），结构异常/崩溃要让步骤失败、
-      # 由 failure() 分支开单（失败必须可见，不变式 2）。
-      - name: Cross-check QVIX against SSE official IV
-        id: qvix_xcheck
-        if: steps.check.outputs.skip != 'true'
-        env:
-          TARGET_DATE: ${{ steps.date.outputs.target_date }}
-        run: python -m fgi.output.qvix_crosscheck --date "$TARGET_DATE" >> "$GITHUB_OUTPUT"
 
       # 失败判定必须在任何写回动作之前完成。
       # failed   = 主计算失败 → 不写任何数据（DB / web data 都不动）
@@ -222,6 +212,18 @@ jobs:
             output/
           retention-days: 7
 
+      # 交叉校验：用上交所官方逐合约 IV 复刻 30 天 ATM 波动率，与库里当天 QVIX 比对。
+      # QVIX 是论坛自算指数、无第二方核对（ADR-0006），偏离超阈值就开单；只是提醒，不改数据。
+      # 放在写回之后：只提醒、不拦当天写回；崩溃会让步骤失败，但数据已写入。
+      # 不设 continue-on-error：网络/数据不足类故障由脚本标 sse_error=true（独立开单，不误报成偏离），
+      # 结构异常/崩溃直接抛错，由 failure() 分支开单（失败必须可见，不变式 2）。
+      - name: Cross-check QVIX against SSE official IV
+        id: qvix_xcheck
+        if: steps.check.outputs.skip != 'true' && steps.check_result.outputs.failed != 'true'
+        env:
+          TARGET_DATE: ${{ steps.date.outputs.target_date }}
+        run: python -m fgi.output.qvix_crosscheck --date "$TARGET_DATE" >> "$GITHUB_OUTPUT"
+
       # 把「前面有步骤失败」转成显式输出（表达式里的 failure() 不能用在 env 里），
       # 否则 Create issue 分不清流水线失败与交叉校验偏离。
       - name: Mark pipeline failure
@@ -231,7 +233,7 @@ jobs:
 
       # 任何一步失败都要开单：原来只挂在 check_result 上，基线拉不到时根本跑不到那一步，整条流水线静默停摆。
       - name: Create issue on failure
-        if: failure() || steps.check_result.outputs.failed == 'true' || steps.check_result.outputs.degraded == 'true' || steps.freshness.outputs.stale == 'true' || steps.qvix_xcheck.outputs.mismatch == 'true'
+        if: failure() || steps.check_result.outputs.failed == 'true' || steps.check_result.outputs.degraded == 'true' || steps.freshness.outputs.stale == 'true' || steps.qvix_xcheck.outputs.mismatch == 'true' || steps.qvix_xcheck.outputs.sse_error == 'true'
         env:
           TARGET_DATE: ${{ steps.date.outputs.target_date }}
           FAILED: ${{ steps.check_result.outputs.failed }}
@@ -240,6 +242,7 @@ jobs:
           STALE_INDICATORS: ${{ steps.freshness.outputs.stale_indicators }}
           STALE_DETAIL: ${{ steps.freshness.outputs.stale_detail }}
           XCHECK_MISMATCH: ${{ steps.qvix_xcheck.outputs.mismatch }}
+          XCHECK_SSE_ERROR: ${{ steps.qvix_xcheck.outputs.sse_error }}
           XCHECK_DETAIL: ${{ steps.qvix_xcheck.outputs.crosscheck_detail }}
           PIPELINE_FAILED: ${{ steps.pipeline.outputs.failed }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -254,34 +257,33 @@ jobs:
             const staleNames = process.env.STALE_INDICATORS || '';
             const staleDetail = process.env.STALE_DETAIL || '';
             const xcheck = process.env.XCHECK_MISMATCH === 'true';
+            const sseError = process.env.XCHECK_SSE_ERROR === 'true';
             const xcheckDetail = process.env.XCHECK_DETAIL || '';
             const aborted = process.env.PIPELINE_FAILED === 'true';
-            let title;
-            let body;
+            // 默认 = 流水线自身失败：只在前面某步真挂了时走到（其它分支都覆盖不了时也不会误报成偏离）
+            let title = `Daily update aborted for ${date} — pipeline step failed`;
+            let body = `A pipeline step failed outside daily_run's outcome check (e.g. restoring the DB baseline, exporting web data, or uploading the snapshot, or the cross-check step crashing). Check the run log; write-back of today's data may be incomplete.\n\nRun: ${runUrl}`;
             if (failed) {
               title = `Daily update failed for ${date} — no data written`;
               body = `daily_run did not succeed, so the DB snapshot and web data were **not** updated (fail-closed).\n\nRun: ${runUrl}`;
             } else if (degraded) {
               title = `Daily update degraded for ${date} — backfill step failed`;
               body = `Backfill step did not succeed. Data was written back, but some indicators may still be forward-filled.\n\nRun: ${runUrl}`;
-            } else if (aborted) {
-              // 任何流水线步骤失败（如基线恢复、快照上传、校验步骤崩溃）都走这里，
-              // 不能被误判成交叉校验偏离（否则正文会声称数据已写入）。
-              title = `Daily update aborted for ${date} — pipeline step failed`;
-              body = `A pipeline step failed outside daily_run's outcome check (e.g. restoring the DB baseline, exporting web data, or uploading the snapshot). Check the run log; this run's write-back may be incomplete.\n\nRun: ${runUrl}`;
-            } else if (stale) {
-              title = `Data source stale: ${staleNames}`;
-              body = `这些上游序列超过 7 个交易日没有新数据，依赖它们的指标会沿用旧值：\n\n${staleDetail
-                .split(',')
-                .filter(Boolean)
-                .map((item) => `- ${item}`)
-                .join('\n')}\n\n要么修源，要么像 V4 QVIX 那样换口径（ADR-0006）。\n\nRun: ${runUrl}`;
-            } else if (xcheck) {
-              title = 'V4 QVIX 与上交所官方 IV 交叉校验偏离';
-              body = `${date} 的上交所官方逐合约 IV 复刻 30 天 ATM 波动率与库内 QVIX 相差超过阈值（见 ADR-0006）：\n\n- ${xcheckDetail}\n\n说明 QVIX 上游（optbbs）可能停更/损坏/改了算法，或 SSE 侧有异常。数据已照常写入，但 V4 需要人工核对；不会自动改数。\n\nRun: ${runUrl}`;
-            } else {
-              title = `Daily update aborted for ${date} — pipeline step failed`;
-              body = `A pipeline step failed before daily_run could be judged (e.g. restoring the DB baseline or uploading the snapshot). No score was written for this run.\n\nRun: ${runUrl}`;
+            } else if (!aborted) {
+              if (stale) {
+                title = `Data source stale: ${staleNames}`;
+                body = `这些上游序列超过 7 个交易日没有新数据，依赖它们的指标会沿用旧值：\n\n${staleDetail
+                  .split(',')
+                  .filter(Boolean)
+                  .map((item) => `- ${item}`)
+                  .join('\n')}\n\n要么修源，要么像 V4 QVIX 那样换口径（ADR-0006）。\n\nRun: ${runUrl}`;
+              } else if (xcheck) {
+                title = 'V4 QVIX 与上交所官方 IV 交叉校验偏离';
+                body = `${date} 的上交所官方逐合约 IV 复刻 30 天 ATM 波动率与库内 QVIX 相差超过阈值（见 ADR-0006）：\n\n- ${xcheckDetail}\n\n说明 QVIX 上游（optbbs）可能停更/损坏/改了算法，或 SSE 侧有异常。数据已照常写入，但 V4 需要人工核对；不会自动改数。\n\nRun: ${runUrl}`;
+              } else if (sseError) {
+                title = 'V4 QVIX 交叉校验无法执行（上交所 IV 接口异常）';
+                body = `${date} 的 QVIX 交叉校验没能跑成（不是偏离告警，见 ADR-0006）：\n\n- ${xcheckDetail}\n\n可能是上交所官方逐合约 IV 接口临时不可用/改版，或当天没有可用于复刻 30 天 ATM 的 50ETF 合约数据。校验没有结论；当天数据已照常写入，下次运行会重合。\n\nRun: ${runUrl}`;
+              }
             }
             const open = await github.rest.issues.listForRepo({
               owner: context.repo.owner,

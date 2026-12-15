@@ -11,11 +11,13 @@ V4 的主序列 QVIX 来自期权论坛（optbbs）自算指数，方法未公�
 口径突变/值损坏/停更冻结才触发。
 
 异常口径（失败必须可见，不变式 2）：
+- 当天库里没有 QVIX → 跳过（mismatch=false + 日志记原因），不误报；
 - 网络/HTTP/坏 JSON（requests.RequestException / ValueError）、SSE 没返回行、
-  合约不足以算出 30 天 IV、当天库里没有 QVIX → 跳过（mismatch=false + 日志记原因），
-  不误报、不拦主流程；
+  合约不足以算出 30 天 IV → 跳过并记日志，但输出 `sse_error=true`，
+  workflow 会以独立标题开单提醒「交叉校验没能跑成」（不误报成偏离，也不静默）；
 - 返回结构异常（缺字段、payload 不是预期 dict 等）不吞：异常向上抛，步骤失败，
   由 workflow 的 failure() 分支开单。
+- workflow 里该步骤放在写回（web/DB/artifact 上传）之后：只提醒、不拦当天数据写入。
 """
 
 from __future__ import annotations
@@ -40,8 +42,8 @@ XCHECK_THRESHOLD = 4.0
 QVIX_RAW_KEY = "v4_qvix"
 
 
-def _skip(reason: str) -> dict:
-    return {"checked": False, "mismatch": False, "reason": reason}
+def _skip(reason: str, *, sse_error: bool = True) -> dict:
+    return {"checked": False, "mismatch": False, "sse_error": sse_error, "reason": reason}
 
 
 def _stored_qvix(db: Database, target_date: str) -> float | None:
@@ -66,7 +68,7 @@ def run_check(
     """
     qvix = _stored_qvix(db, target_date)
     if qvix is None:
-        return _skip("no qvix stored for date")
+        return _skip("no qvix stored for date", sse_error=False)
 
     handler = fetch or fetch_sse_risk_indicator
     try:
@@ -91,6 +93,7 @@ def run_check(
         "sse": sse,
         "diff": diff,
         "reason": "",
+        "sse_error": False,
     }
 
 
@@ -136,6 +139,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     _emit(f"mismatch={'true' if mismatch else 'false'}")
     _emit(f"checked={'true' if checked else 'false'}")
+    _emit(f"sse_error={'true' if result.get('sse_error') else 'false'}")
     _emit(f"crosscheck_detail={detail}")
     return 0
 
