@@ -138,10 +138,11 @@ jobs:
 
       # 交叉校验：用上交所官方逐合约 IV 复刻 30 天 ATM 波动率，与库里当天 QVIX 比对。
       # QVIX 是论坛自算指数、无第二方核对（ADR-0006），偏离超阈值就开单；只是提醒，不拦写回。
+      # 不设 continue-on-error：网络类故障在脚本里显式跳过（日志记 skipped），结构异常/崩溃要让步骤失败、
+      # 由 failure() 分支开单（失败必须可见，不变式 2）。
       - name: Cross-check QVIX against SSE official IV
         id: qvix_xcheck
         if: steps.check.outputs.skip != 'true'
-        continue-on-error: true
         env:
           TARGET_DATE: ${{ steps.date.outputs.target_date }}
         run: python -m fgi.output.qvix_crosscheck --date "$TARGET_DATE" >> "$GITHUB_OUTPUT"
@@ -233,6 +234,7 @@ jobs:
           STALE_DETAIL: ${{ steps.freshness.outputs.stale_detail }}
           XCHECK_MISMATCH: ${{ steps.qvix_xcheck.outputs.mismatch }}
           XCHECK_DETAIL: ${{ steps.qvix_xcheck.outputs.crosscheck_detail }}
+          PIPELINE_FAILED: ${{ failure() }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         uses: actions/github-script@v7
         with:
@@ -246,28 +248,34 @@ jobs:
             const staleDetail = process.env.STALE_DETAIL || '';
             const xcheck = process.env.XCHECK_MISMATCH === 'true';
             const xcheckDetail = process.env.XCHECK_DETAIL || '';
-            const title = failed
-              ? `Daily update failed for ${date} — no data written`
-              : degraded
-                ? `Daily update degraded for ${date} — backfill step failed`
-                : stale
-                  ? `Data source stale: ${staleNames}`
-                  : xcheck
-                    ? 'V4 QVIX 与上交所官方 IV 交叉校验偏离'
-                    : `Daily update aborted for ${date} — pipeline step failed`;
-            const body = failed
-              ? `daily_run did not succeed, so the DB snapshot and web data were **not** updated (fail-closed).\n\nRun: ${runUrl}`
-              : degraded
-                ? `Backfill step did not succeed. Data was written back, but some indicators may still be forward-filled.\n\nRun: ${runUrl}`
-                : stale
-                  ? `这些上游序列超过 7 个交易日没有新数据，依赖它们的指标会沿用旧值：\n\n${staleDetail
-                      .split(',')
-                      .filter(Boolean)
-                      .map((item) => `- ${item}`)
-                      .join('\n')}\n\n要么修源，要么像 V4 QVIX 那样换口径（ADR-0006）。\n\nRun: ${runUrl}`
-                  : xcheck
-                    ? `${date} 的上交所官方逐合约 IV 复刻 30 天 ATM 波动率与库内 QVIX 相差超过阈值（见 ADR-0006）：\n\n- ${xcheckDetail}\n\n说明 QVIX 上游（optbbs）可能停更/损坏/改了算法，或 SSE 侧有异常。数据已照常写入，但 V4 需要人工核对；不会自动改数。\n\nRun: ${runUrl}`
-                    : `A pipeline step failed before daily_run could be judged (e.g. restoring the DB baseline or uploading the snapshot). No score was written for this run.\n\nRun: ${runUrl}`;
+            const aborted = process.env.PIPELINE_FAILED === 'true';
+            let title;
+            let body;
+            if (failed) {
+              title = `Daily update failed for ${date} — no data written`;
+              body = `daily_run did not succeed, so the DB snapshot and web data were **not** updated (fail-closed).\n\nRun: ${runUrl}`;
+            } else if (degraded) {
+              title = `Daily update degraded for ${date} — backfill step failed`;
+              body = `Backfill step did not succeed. Data was written back, but some indicators may still be forward-filled.\n\nRun: ${runUrl}`;
+            } else if (aborted) {
+              // 任何流水线步骤失败（如基线恢复、快照上传、校验步骤崩溃）都走这里，
+              // 不能被误判成交叉校验偏离（否则正文会声称数据已写入）。
+              title = `Daily update aborted for ${date} — pipeline step failed`;
+              body = `A pipeline step failed outside daily_run's outcome check (e.g. restoring the DB baseline, exporting web data, or uploading the snapshot). Check the run log; this run's write-back may be incomplete.\n\nRun: ${runUrl}`;
+            } else if (stale) {
+              title = `Data source stale: ${staleNames}`;
+              body = `这些上游序列超过 7 个交易日没有新数据，依赖它们的指标会沿用旧值：\n\n${staleDetail
+                .split(',')
+                .filter(Boolean)
+                .map((item) => `- ${item}`)
+                .join('\n')}\n\n要么修源，要么像 V4 QVIX 那样换口径（ADR-0006）。\n\nRun: ${runUrl}`;
+            } else if (xcheck) {
+              title = 'V4 QVIX 与上交所官方 IV 交叉校验偏离';
+              body = `${date} 的上交所官方逐合约 IV 复刻 30 天 ATM 波动率与库内 QVIX 相差超过阈值（见 ADR-0006）：\n\n- ${xcheckDetail}\n\n说明 QVIX 上游（optbbs）可能停更/损坏/改了算法，或 SSE 侧有异常。数据已照常写入，但 V4 需要人工核对；不会自动改数。\n\nRun: ${runUrl}`;
+            } else {
+              title = `Daily update aborted for ${date} — pipeline step failed`;
+              body = `A pipeline step failed before daily_run could be judged (e.g. restoring the DB baseline or uploading the snapshot). No score was written for this run.\n\nRun: ${runUrl}`;
+            }
             const open = await github.rest.issues.listForRepo({
               owner: context.repo.owner,
               repo: context.repo.repo,

@@ -45,3 +45,23 @@ def test_xcheck_step_wired_to_issue_condition():
     assert xcheck is not None
     issue_step = next(s for s in steps if s.get("name") == "Create issue on failure")
     assert "steps.qvix_xcheck.outputs.mismatch" in issue_step["if"]
+
+
+def test_xcheck_step_failures_are_visible():
+    """交叉校验步骤不能 continue-on-error：环境故障在脚本里跳过，崩溃必须让 job 失败。"""
+    data = yaml.safe_load((WORKFLOW_DIR / "daily_update.yml").read_text())
+    steps = [s for job in data["jobs"].values() for s in job.get("steps", [])]
+    xcheck = next((s for s in steps if s.get("id") == "qvix_xcheck"), None)
+    assert xcheck is not None
+    assert xcheck.get("continue-on-error") in (None, False)
+
+
+def test_issue_branch_distinguishes_pipeline_failure_from_xcheck():
+    """failure() 单独触发时不能落进 xcheck 分支；脚本先判 pipeline aborted 再判 xcheck。"""
+    data = yaml.safe_load((WORKFLOW_DIR / "daily_update.yml").read_text())
+    steps = [s for job in data["jobs"].values() for s in job.get("steps", [])]
+    issue_step = next(s for s in steps if s.get("name") == "Create issue on failure")
+    assert "PIPELINE_FAILED" in issue_step["env"]
+    script = issue_step["with"]["script"]
+    assert "const aborted = process.env.PIPELINE_FAILED === 'true';" in script
+    assert script.index("else if (aborted)") < script.index("else if (xcheck)")
