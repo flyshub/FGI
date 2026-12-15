@@ -222,6 +222,13 @@ jobs:
             output/
           retention-days: 7
 
+      # 把「前面有步骤失败」转成显式输出（表达式里的 failure() 不能用在 env 里），
+      # 否则 Create issue 分不清流水线失败与交叉校验偏离。
+      - name: Mark pipeline failure
+        id: pipeline
+        if: failure()
+        run: echo "failed=true" >> "$GITHUB_OUTPUT"
+
       # 任何一步失败都要开单：原来只挂在 check_result 上，基线拉不到时根本跑不到那一步，整条流水线静默停摆。
       - name: Create issue on failure
         if: failure() || steps.check_result.outputs.failed == 'true' || steps.check_result.outputs.degraded == 'true' || steps.freshness.outputs.stale == 'true' || steps.qvix_xcheck.outputs.mismatch == 'true'
@@ -234,7 +241,7 @@ jobs:
           STALE_DETAIL: ${{ steps.freshness.outputs.stale_detail }}
           XCHECK_MISMATCH: ${{ steps.qvix_xcheck.outputs.mismatch }}
           XCHECK_DETAIL: ${{ steps.qvix_xcheck.outputs.crosscheck_detail }}
-          PIPELINE_FAILED: ${{ failure() }}
+          PIPELINE_FAILED: ${{ steps.pipeline.outputs.failed }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         uses: actions/github-script@v7
         with:

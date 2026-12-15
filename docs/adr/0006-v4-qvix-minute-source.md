@@ -77,7 +77,8 @@ V4（波动率维度，权重 20%）是 50ETF 期权隐含波动率 QVIX 的 5 �
    `checked=false`（日志可区分「已校验」与「跳过」，不再静默）；返回结构异常（缺
    `CONTRACT_ID`/字段缺失）**不吞**，异常向上抛。workflow 的交叉校验步骤**不设
    `continue-on-error`**，步骤崩溃会让 job 失败并由 `failure()` 开单。issue 级联把
-   `PIPELINE_FAILED: ${{ failure() }}` 放在 `stale`/`xcheck` 之前，流水线自身失败不会再误落进
+   pipeline 失败（`Mark pipeline failure` 步骤在 `if: failure()` 时输出 `failed=true`，因 env 中不能用
+   `failure()` 表达式）放在 `stale`/`xcheck` 之前，流水线自身失败不会再误落进
    xcheck 分支（其正文会声称数据已写入）。
 
 ## 已知影响与取舍

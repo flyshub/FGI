@@ -61,7 +61,10 @@ def test_issue_branch_distinguishes_pipeline_failure_from_xcheck():
     data = yaml.safe_load((WORKFLOW_DIR / "daily_update.yml").read_text())
     steps = [s for job in data["jobs"].values() for s in job.get("steps", [])]
     issue_step = next(s for s in steps if s.get("name") == "Create issue on failure")
-    assert "PIPELINE_FAILED" in issue_step["env"]
+    assert issue_step["env"]["PIPELINE_FAILED"] == "${{ steps.pipeline.outputs.failed }}"
+    mark = next(s for s in steps if s.get("id") == "pipeline")
+    assert mark["if"] == "failure()"
+    assert "failed=true" in mark["run"]
     script = issue_step["with"]["script"]
     assert "const aborted = process.env.PIPELINE_FAILED === 'true';" in script
     assert script.index("else if (aborted)") < script.index("else if (xcheck)")
