@@ -191,6 +191,35 @@ class TestFailureVisibility:
         assert "pushed" not in calls
         assert "No FGI produced" in capsys.readouterr().err
 
+    def test_missing_dimension_suppresses_push(self, monkeypatch, capsys):
+        """维度缺失时 FGI 已被重归一化，必须阻断推送（P0：V4 缺失 9 天仍照常发布）。"""
+        calls = {}
+        TestAnomalyGating()._patch_run_path(
+            monkeypatch,
+            anomaly_detected=False,
+            calls=calls,
+            result_overrides={"dimension_scores": {"momentum": 50.0, "volatility": None}},
+        )
+        with pytest.raises(SystemExit) as exc:
+            daily_run.main()
+        assert exc.value.code == 1
+        assert "pushed" not in calls
+        assert "dimension(s) missing" in capsys.readouterr().err
+
+    def test_force_push_does_not_bypass_missing_dimension(self, monkeypatch):
+        calls = {}
+        TestAnomalyGating()._patch_run_path(
+            monkeypatch,
+            anomaly_detected=False,
+            calls=calls,
+            result_overrides={"dimension_scores": {"volatility": None}},
+        )
+        monkeypatch.setattr("sys.argv", ["daily_run", "--date", "2024-01-02", "--force-push"])
+        with pytest.raises(SystemExit) as exc:
+            daily_run.main()
+        assert exc.value.code == 1
+        assert "pushed" not in calls
+
     def test_push_failure_exits_nonzero(self, monkeypatch, capsys):
         calls = {}
         TestAnomalyGating()._patch_run_path(

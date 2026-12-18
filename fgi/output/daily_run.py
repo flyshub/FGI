@@ -131,6 +131,18 @@ def main():
         if first_pass:
             return
 
+        # 整个维度缺失时，calculate_fgi 会把剩余维度重新归一化，FGI 的构成已变；
+        # 这不是「另一个市场读数」，不能当正常分数推送（2026-12-02..12-14 V4 缺失 9 天教训）。
+        dimension_scores = result.get("dimension_scores") or {}
+        missing_dimensions = sorted(dim for dim, score in dimension_scores.items() if score is None)
+        if missing_dimensions:
+            print(
+                "Push suppressed: dimension(s) missing — FGI would be reweighted: "
+                + ", ".join(missing_dimensions),
+                file=sys.stderr,
+            )
+            sys.exit(1)
+
         # 数据源故障不进 error_count（那是计算器崩溃），补一道回归判定：
         # 某指标此前连续 normal、今天却 missing/error → 源断了，不是本来就缺。
         # 只放在第二趟：第一趟时当日数据可能还没发布，backfill_late 会补；

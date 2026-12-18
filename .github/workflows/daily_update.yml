@@ -48,7 +48,7 @@ jobs:
       # 数据库不再提交到仓库：每次从 Release 资产恢复基线，成功跑完后覆盖回传。
       # 缺失即失败——空库会让当天分数覆盖历史，页面只剩一天数据。
       # 2026-12-10 上传遇到 GitHub 502，--clobber 把唯一资产删空，之后每次运行都在这一步停摆，
-      # 所以资产缺失时回退到最近一次成功运行的 artifact（保留 7 天）；两处都拿不到才报错。
+      # 所以资产缺失时回退到最近一次成功运行的 artifact（保留 30 天）；两处都拿不到才报错。
       - name: Restore DB baseline
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -210,7 +210,7 @@ jobs:
           path: |
             data/fgi.db
             output/
-          retention-days: 7
+          retention-days: 30
 
       # 交叉校验：独立重算上交所官方逐合约 IV 的 30 天 ATM 波动率，与库里当天 V4 IV
       # （切换前 v4_qvix、切换后 v4_iv）比对；偏离超阈值或库值冻结/写坏就开单（ADR-0006）。
