@@ -8400,59 +8400,43 @@
     "forward_20": -0.3
   },
   {
+    "date": "2026-11-19",
+    "fgi": 35.7,
+    "anchor_date": "2026-07-24",
+    "anchor_fgi": 35.7,
+    "anchor_delta": -14.2,
+    "forward_20": 2.4
+  },
+  {
     "date": "2026-11-23",
-    "fgi": 64.1,
-    "anchor_date": "2017-02-10",
-    "anchor_fgi": 64.1,
-    "anchor_delta": 2.3,
-    "forward_20": 0.5
+    "fgi": 62.4,
+    "anchor_date": "2021-04-07",
+    "anchor_fgi": 62.5,
+    "anchor_delta": 4.0,
+    "forward_20": -1.5
   },
   {
     "date": "2026-11-25",
-    "fgi": 38.8,
-    "anchor_date": "2018-06-08",
-    "anchor_fgi": 38.8,
-    "anchor_delta": -7.2,
-    "forward_20": -8.2
+    "fgi": 34.5,
+    "anchor_date": "2018-12-06",
+    "anchor_fgi": 34.5,
+    "anchor_delta": -5.8,
+    "forward_20": -2.8
   },
   {
     "date": "2026-11-27",
-    "fgi": 68.1,
-    "anchor_date": "2025-11-12",
-    "anchor_fgi": 68.1,
-    "anchor_delta": 0.4,
-    "forward_20": -2.5
+    "fgi": 60.4,
+    "anchor_date": "2019-09-20",
+    "anchor_fgi": 60.4,
+    "anchor_delta": 1.9,
+    "forward_20": -1.7
   },
   {
     "date": "2026-11-30",
-    "fgi": 71.0,
-    "anchor_date": "2025-02-21",
-    "anchor_fgi": 71.0,
-    "anchor_delta": 6.5,
-    "forward_20": -0.4
-  },
-  {
-    "date": "2026-12-04",
-    "fgi": 38.8,
-    "anchor_date": "2020-04-08",
-    "anchor_fgi": 38.8,
-    "anchor_delta": -9.7,
-    "forward_20": 2.8
-  },
-  {
-    "date": "2026-12-07",
-    "fgi": 39.3,
-    "anchor_date": "2020-04-13",
-    "anchor_fgi": 39.3,
-    "anchor_delta": 3.8,
-    "forward_20": 3.1
-  },
-  {
-    "date": "2026-12-09",
-    "fgi": 38.6,
-    "anchor_date": "2017-11-27",
-    "anchor_fgi": 38.6,
-    "anchor_delta": -7.1,
-    "forward_20": -1.3
+    "fgi": 65.7,
+    "anchor_date": "2026-05-18",
+    "anchor_fgi": 65.6,
+    "anchor_delta": 4.0,
+    "forward_20": -0.8
   }
 ]
