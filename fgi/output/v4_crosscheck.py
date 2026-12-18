@@ -10,7 +10,7 @@
 口径突变/值损坏/停更冻结才触发。
 
 异常口径（失败必须可见，不变式 2）：
-- 当天库里没有 QVIX → 跳过（mismatch=false + 日志记原因），不误报；
+- 当天库里没有 V4 IV → 跳过（mismatch=false + 日志记原因），不误报；
 - 网络/HTTP/坏 JSON（requests.RequestException / ValueError）、SSE 没返回行、
   合约不足以算出 30 天 IV → 跳过并记日志，但输出 `sse_error=true`，
   workflow 会以独立标题开单提醒「交叉校验没能跑成」（不误报成偏离，也不静默）；
@@ -29,7 +29,7 @@ from collections.abc import Callable
 import pandas as pd
 import requests
 
-from fgi.calculator.valuation.v4 import V4_CUTOVER_DATE
+from fgi.calculator.valuation.v4 import v4_raw_key
 from fgi.collector.sse_source import fetch_sse_risk_indicator, sse_30d_iv
 from fgi.config.settings import DB_PATH
 from fgi.storage.database import Database
@@ -39,17 +39,13 @@ logger = logging.getLogger(__name__)
 # |SSE 复刻 − QVIX| 超过这个分差才报（单位：IV 百分点）。
 XCHECK_THRESHOLD = 4.0
 
-QVIX_RAW_KEY = "v4_qvix"
-V4_IV_RAW_KEY = "v4_iv"
-
 
 def _skip(reason: str, *, sse_error: bool = True) -> dict:
     return {"checked": False, "mismatch": False, "sse_error": sse_error, "reason": reason}
 
 
 def _stored_value(db: Database, target_date: str) -> float | None:
-    raw_key = V4_IV_RAW_KEY if target_date >= V4_CUTOVER_DATE else QVIX_RAW_KEY
-    raw = db.get_raw_data(raw_key, target_date, target_date)
+    raw = db.get_raw_data(v4_raw_key(target_date), target_date, target_date)
     if raw.empty:
         return None
     values = pd.to_numeric(raw["value"], errors="coerce").dropna()

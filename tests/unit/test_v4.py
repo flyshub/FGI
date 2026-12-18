@@ -1,6 +1,6 @@
 """V4Calculator 单元测试。
 
-口径：2026-11-19 前读库内 QVIX，之后读上交所官方 IV 复刻（DB-first，可补历史）；
+口径：2026-11-19 前读库内 QVIX，之后读上交所官方 IV 复刻（DB-first，只补当前目标日）；
 主源长期停更时当日用 20 日已实现波动率兜底。
 """
 
@@ -25,7 +25,8 @@ from fgi.collector.base import DataSourceResult, DataSourceStatus
 from fgi.collector.fallback import DataSourceManager
 from fgi.storage.database import Database
 
-TODAY = datetime.now(ZoneInfo("Asia/Shanghai")).date().isoformat()
+_NOW = datetime.now(ZoneInfo("Asia/Shanghai"))
+TODAY = (_NOW.date() - timedelta(days=max(0, _NOW.weekday() - 4))).isoformat()
 
 
 @pytest.fixture
@@ -163,24 +164,18 @@ class TestIVPath:
         assert v4_calculator.run(old)["status"] == "normal"
         assert manager.calls == []
 
-    def test_fetches_missing_post_cutover_history_from_sse(self, v4_calculator, db, manager):
-        """切换后 SSE 支持按 trade_date 查历史，缺哪天就补哪天。"""
+    def test_does_not_fetch_missing_post_cutover_history(self, v4_calculator, db, manager):
+        """切换后的历史缺口也不联网：历史回填由 scripts/backfill_v4_iv.py 显式完成。"""
         qvix = _qvix_series()
         target = V4_CUTOVER_DATE
         assert target in qvix.index
         _seed_v4(db, qvix[qvix.index != target])
-        manager.result = DataSourceResult(
-            pd.DataFrame({"date": [target], "close": [15.0]}),
-            DataSourceStatus.HEALTHY,
-            "sse",
-        )
 
         result = v4_calculator.run(target)
 
-        assert result["status"] == "normal"
-        assert manager.calls == [("v4_vol", "fetch_v4_iv", (target, target))]
-        stored = db.get_raw_data("v4_iv", target, target)
-        assert float(stored.iloc[0]["value"]) == pytest.approx(15.0)
+        assert result["status"] == "missing"
+        assert manager.calls == []
+        assert db.get_raw_data("v4_iv", target, target).empty
 
     def test_frozen_legacy_qvix_on_cutover_ignored(self, v4_calculator, db, manager):
         """复现 2026-12 事故：v4_qvix 在切换后仍有冻结值，不能当成当天数据用。"""

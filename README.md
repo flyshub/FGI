@@ -38,7 +38,7 @@ python -m fgi.output.daily_run --date 2026-07-24  # 指定日期
 | 动量  | 20% | 涨停板家数 (M1) · 散户意愿 (M2) · 偏离60日均线 (M3) · 创业板成交活跃度 (M4) |
 | 情绪  | 20% | 股吧热度 (S2) · 涨停封单量 (S3)                                |
 | 估值  | 20% | 沪深300风险溢价 (V1) · ΔERP Z-score (V2)                    |
-| 波动率 | 20% | 50ETF期权隐含波动率 QVIX (V4；取数改用分钟文件，见 `docs/adr/0006-v4-qvix-minute-source.md`) |
+| 波动率 | 20% | 50ETF期权隐含波动率 (V4；2026-11-19 起用上交所官方逐合约 IV 复刻，见 `docs/adr/0006-v4-qvix-minute-source.md`) |
 | 资金  | 20% | 融资余额占比 (F1) · 基金股票仓位 (F2) · 主力资金板块偏好 (F3)             |
 
 各指标经 5 年滚动百分位标准化 → 0–100 → 维度等权聚合 → 五维等权合成 → FGI。
@@ -140,6 +140,8 @@ export FUYAO_API_KEY=sk-fuyao-...    # 不要写进仓库或 .env 后提交
 python -m fgi.output.backfill         # 全指标历史回填
 python fgi/output/zt_backfill.py      # 仅涨停数据
 python scripts/recompute_v2.py        # 重算历史得分（可中断续算，向量化）
+python scripts/backfill_v4_iv.py      # 回填 V4 新主源 v4_iv（SSE 官方 IV）
+python scripts/recompute_v4.py 2026-11-19 2026-12-17  # 只重算 V4/FGI/health
 ```
 
 ## GitHub Actions

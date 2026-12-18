@@ -2,7 +2,8 @@
 
 用法: python scripts/backfill_v4_iv.py [start] [end] [--db PATH]
 
-只写 raw_data.v4_iv，不重算分数；分数用 scripts/recompute_v2.py（FGI_OFFLINE=1）重算。
+只写 raw_data.v4_iv，不重算分数；随后用 `python scripts/recompute_v4.py <start> <end>`
+只重算 V4 与受影响的 FGI/health（不要用 recompute_v2.py 重算全部指标）。
 """
 
 import argparse
@@ -28,6 +29,7 @@ def main(argv=None):
     start = date.fromisoformat(args.start)
     end = date.fromisoformat(args.end)
     written = 0
+    errors = 0
     with Database(args.db) as db:
         day = start
         while day <= end:
@@ -38,6 +40,7 @@ def main(argv=None):
                     iv = sse_30d_iv(rows, iso) if rows else None
                 except Exception as exc:
                     print(f"{iso} ERROR {type(exc).__name__}: {exc}")
+                    errors += 1
                     iv = None
                 if iv is not None:
                     db.upsert_raw_data(iso, "v4_iv", float(iv))
@@ -45,7 +48,10 @@ def main(argv=None):
                     written += 1
                     print(f"{iso} v4_iv={iv:.3f}")
             day += timedelta(days=1)
-    print(f"DONE: wrote {written} rows to v4_iv")
+    print(f"DONE: wrote {written} rows to v4_iv, errors={errors}")
+    if errors or written == 0:
+        print("FAILED: backfill incomplete; fix errors and rerun")
+        return 1
     return 0
 
 

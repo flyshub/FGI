@@ -218,11 +218,11 @@ jobs:
       # 不设 continue-on-error：网络/数据不足类故障由脚本标 sse_error=true（独立开单，不误报成偏离），
       # 结构异常/崩溃直接抛错，由 failure() 分支开单（失败必须可见，不变式 2）。
       - name: Cross-check V4 IV against SSE official IV
-        id: qvix_xcheck
+        id: v4_xcheck
         if: steps.check.outputs.skip != 'true' && steps.check_result.outputs.failed != 'true'
         env:
           TARGET_DATE: ${{ steps.date.outputs.target_date }}
-        run: python -m fgi.output.qvix_crosscheck --date "$TARGET_DATE" >> "$GITHUB_OUTPUT"
+        run: python -m fgi.output.v4_crosscheck --date "$TARGET_DATE" >> "$GITHUB_OUTPUT"
 
       # 把「前面有步骤失败」转成显式输出（表达式里的 failure() 不能用在 env 里），
       # 否则 Create issue 分不清流水线失败与交叉校验偏离。
@@ -233,7 +233,7 @@ jobs:
 
       # 任何一步失败都要开单：原来只挂在 check_result 上，基线拉不到时根本跑不到那一步，整条流水线静默停摆。
       - name: Create issue on failure
-        if: failure() || steps.check_result.outputs.failed == 'true' || steps.check_result.outputs.degraded == 'true' || steps.freshness.outputs.stale == 'true' || steps.qvix_xcheck.outputs.mismatch == 'true' || steps.qvix_xcheck.outputs.sse_error == 'true'
+        if: failure() || steps.check_result.outputs.failed == 'true' || steps.check_result.outputs.degraded == 'true' || steps.freshness.outputs.stale == 'true' || steps.v4_xcheck.outputs.mismatch == 'true' || steps.v4_xcheck.outputs.sse_error == 'true'
         env:
           TARGET_DATE: ${{ steps.date.outputs.target_date }}
           FAILED: ${{ steps.check_result.outputs.failed }}
@@ -241,9 +241,9 @@ jobs:
           STALE: ${{ steps.freshness.outputs.stale }}
           STALE_INDICATORS: ${{ steps.freshness.outputs.stale_indicators }}
           STALE_DETAIL: ${{ steps.freshness.outputs.stale_detail }}
-          XCHECK_MISMATCH: ${{ steps.qvix_xcheck.outputs.mismatch }}
-          XCHECK_SSE_ERROR: ${{ steps.qvix_xcheck.outputs.sse_error }}
-          XCHECK_DETAIL: ${{ steps.qvix_xcheck.outputs.crosscheck_detail }}
+          XCHECK_MISMATCH: ${{ steps.v4_xcheck.outputs.mismatch }}
+          XCHECK_SSE_ERROR: ${{ steps.v4_xcheck.outputs.sse_error }}
+          XCHECK_DETAIL: ${{ steps.v4_xcheck.outputs.crosscheck_detail }}
           PIPELINE_FAILED: ${{ steps.pipeline.outputs.failed }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         uses: actions/github-script@v7

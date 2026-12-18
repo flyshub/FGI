@@ -10,7 +10,7 @@ import requests
 from fgi.collector import sse_source
 from fgi.collector.base import DataSourceStatus
 from fgi.collector.sse_source import SSESource
-from fgi.output import qvix_crosscheck as qc
+from fgi.output import v4_crosscheck as qc
 from fgi.storage.database import Database
 
 
@@ -168,7 +168,7 @@ class TestRunCheck:
         assert result["checked"] is True
         assert result["stored"] == pytest.approx(14.75)
 
-    def test_no_stored_qvix_skipped(self, db):
+    def test_no_stored_v4_iv_skipped(self, db):
         result = qc.run_check(db, "2026-12-14", fetch=lambda date: _two_expiry_rows())
         assert result["checked"] is False
         assert result["mismatch"] is False
@@ -240,7 +240,7 @@ class TestMain:
         db.upsert_raw_data("2026-12-14", "v4_iv", 14.75)
         db.commit()
         monkeypatch.setattr(qc, "fetch_sse_risk_indicator", lambda date: [])
-        with caplog.at_level(logging.WARNING, logger="fgi.output.qvix_crosscheck"):
+        with caplog.at_level(logging.WARNING, logger="fgi.output.v4_crosscheck"):
             rc = qc.main(["--date", "2026-12-14", "--db", str(db.path)])
         out = capsys.readouterr().out
         assert rc == 0

@@ -2,7 +2,7 @@
 
 数据来源：`query.sse.com.cn` 的 `SSE_ZQPZ_YSP_GGQQZSXT_YSHQ_QQFXZB_DATE_L`（期权风险指标，
 免费、2015-02-09 起、每个交易日约 770 张 50ETF 合约，字段 IMPLC_VOLATLTY / DELTA_VALUE）。
-V4 的主数据源（2026-11-19 起）与交叉校验（见 fgi/output/qvix_crosscheck.py）共用这份取数逻辑。
+V4 的主数据源（2026-11-19 起）与交叉校验（见 fgi/output/v4_crosscheck.py）共用这份取数逻辑。
 
 复刻方法（ADR-0006 决策 7）：
 - 只取 50ETF（510050）且 IV>0 的合约；
