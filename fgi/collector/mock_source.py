@@ -196,8 +196,8 @@ class MockSource(DataSource):
         )
         return DataSourceResult(df, DataSourceStatus.HEALTHY, self._name)
 
-    def fetch_qvix(self, start_date: str, end_date: str) -> DataSourceResult:
-        """当日一个点：真实源（optbbs 分钟文件）只提供当天收盘。"""
+    def fetch_v4_iv(self, start_date: str, end_date: str) -> DataSourceResult:
+        """当日一个点：真实源（上交所官方 IV 复刻）按交易日提供单日值。"""
         if not self._healthy:
             return DataSourceResult(None, DataSourceStatus.FAILED, self._name, "Mock failure")
         df = pd.DataFrame({"date": [end_date], "close": [20.0]})

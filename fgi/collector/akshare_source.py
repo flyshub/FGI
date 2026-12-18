@@ -1,7 +1,5 @@
 import socket
 import time
-from datetime import datetime
-from zoneinfo import ZoneInfo
 
 import pandas as pd
 from requests.exceptions import Timeout
@@ -29,30 +27,6 @@ def _retry(fn, retries=5, delay=3):
                 time.sleep(delay * (2**i))
     assert last_err is not None
     raise last_err
-
-
-# --- QVIX：上游日线聚合文件已停更，改从分钟文件取当日收盘 ---
-# 只取 50ETF（V4 的历史口径就是它）；文件每天被覆盖，没有日期列。
-QVIX_MINUTE_URL = "http://1.optbbs.com/d/csv/d/vix50.csv"
-QVIX_SOURCE = "optbbs"
-QVIX_MIN_ROWS = 100  # 一个交易日约 240 个分钟点，明显更少说明没更新完整
-QVIX_CLOSE_BY = "14:57:00"  # 最后一条至少要落到尾盘
-TZ = "Asia/Shanghai"
-
-
-def _fetch_qvix_minute(url: str = QVIX_MINUTE_URL) -> pd.DataFrame:
-    """抓分钟级 QVIX，返回当日有效点（列：time, qvix）。
-
-    文件形如 ``Time,QVIX,Pre,max,min``，尾部还有若干只有时间、没有数值的模板行，
-    所以「最后一行」不等于「最后一个报价」——先丢掉空值再取末尾。
-    """
-    df = pd.read_csv(url, encoding="utf-8-sig")
-    df.columns = [c.strip() for c in df.columns]
-    df = df[["Time", "QVIX"]].copy()
-    df.columns = ["time", "qvix"]
-    df["time"] = df["time"].astype(str).str.strip().str.zfill(8)
-    df["qvix"] = pd.to_numeric(df["qvix"], errors="coerce")
-    return df.dropna(subset=["qvix"]).reset_index(drop=True)
 
 
 class AKShareSource(DataSource):
@@ -524,44 +498,6 @@ class AKShareSource(DataSource):
             return DataSourceResult(result_df, DataSourceStatus.HEALTHY, "akshare")
         except Exception as e:
             return DataSourceResult(None, DataSourceStatus.FAILED, "akshare", str(e))
-
-    def fetch_qvix(self, start_date: str, end_date: str) -> DataSourceResult:
-        """50ETF 期权隐含波动率指数 QVIX 当日收盘。
-
-        上游日线文件 ``d/csv/d/k.csv`` 自 2026-11-19 起停更（末日整行空白、部分口径列
-        坏成 Excel 错误值），akshare 的十个 ``index_option_*_qvix`` 因此全部冻在 11-18。
-        同站的分钟文件 ``d/csv/d/vix50.csv`` 仍在更新，取当日最后一个非空 QVIX 作为收盘。
-
-        该文件没有日期列、每个交易日被覆盖，所以只能服务「今天」：历史一律由库内
-        ``v4_qvix`` 序列提供（否则回填会把今天的值写到旧日期上）。
-        """
-        try:
-            today = datetime.now(ZoneInfo(TZ)).date().isoformat()
-            if end_date != today:
-                return DataSourceResult(
-                    None,
-                    DataSourceStatus.FAILED,
-                    QVIX_SOURCE,
-                    f"only today's close is available, asked for {end_date}",
-                )
-            df = self._cached(("qvix_minute",), lambda: _retry(lambda: _fetch_qvix_minute()))
-            if df is None or df.empty:
-                return DataSourceResult(None, DataSourceStatus.FAILED, QVIX_SOURCE, "No QVIX data")
-
-            # 收盘哨兵：上游静默停更时文件仍可下载，只是停在旧数据上。
-            # 当日有效点太少、或最后一条早于 14:57，都按失败处理——宁可 missing，
-            # 也不要把「昨天的收盘」记成今天。
-            if len(df) < QVIX_MIN_ROWS or df["time"].iloc[-1] < QVIX_CLOSE_BY:
-                return DataSourceResult(
-                    None,
-                    DataSourceStatus.FAILED,
-                    QVIX_SOURCE,
-                    f"minute file looks stale ({len(df)} pts, last {df['time'].iloc[-1]})",
-                )
-            result_df = pd.DataFrame({"date": [end_date], "close": [float(df["qvix"].iloc[-1])]})
-            return DataSourceResult(result_df, DataSourceStatus.HEALTHY, QVIX_SOURCE)
-        except Exception as e:
-            return DataSourceResult(None, DataSourceStatus.FAILED, QVIX_SOURCE, str(e))
 
     def fetch_bond_yield(self, start_date: str, end_date: str) -> DataSourceResult:
         """Fetch 中国10年期国债收益率 (daily, from bond_zh_us_rate)."""

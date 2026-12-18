@@ -38,6 +38,8 @@ class TestDailySeriesRawKeys:
         keys = daily_series_raw_keys()
         assert "m3_close" in keys
         assert "f1_margin_balance" in keys
+        assert "v4_iv" in keys
+        assert "v4_qvix" not in keys
         # 月度快照与一次性回填序列不参与日频巡检
         assert "f1_market_cap" not in keys
         assert "v1_pe_ttm" not in keys

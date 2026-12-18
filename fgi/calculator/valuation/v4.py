@@ -2,15 +2,16 @@
 
 口径与取数（ADR-0006）
 ----------------------
-V4 的主口径始终是 50ETF 期权隐含波动率 QVIX。上游把日线聚合文件
-``d/csv/d/k.csv`` 弄坏了（2026-11-19 起整行空白、部分列变成 Excel 错误值），
-akshare 的十个 ``index_option_*_qvix`` 因此全部冻在 2026-11-18；同站的分钟文件
-``d/csv/d/vix50.csv`` 仍在更新，每日收盘后取最后一个非空值即可续上这条序列。
+V4 的主口径是 50ETF 期权隐含波动率。2026-11-18 及以前的历史来自库内 ``v4_qvix``
+（期权论坛 QVIX，已停更）；2026-11-19 起改用上交所官方逐合约 IV（``query.sse.com.cn``
+期权风险指标）复刻的 30 天 ATM IV，落在 ``v4_iv``。切换点 ``V4_CUTOVER_DATE`` 之前的
+日期只读 ``v4_qvix``，之后只读 ``v4_iv``（两者拼接成连续序列算百分位，过期冻结的
+QVIX 行绝不会被当作切换日之后的值）。
 
-因此 V4 与 M3/F3 同形（ADR-0005）：历史从库内 ``v4_qvix`` 读，只用数据源补当天，
-回填路径永不联网（分钟文件没有日期列、每天被覆盖，取到的只能是今天）。
+因此 V4 与 M3/F3 同形（ADR-0005）：历史从库内读，只用数据源补当天；不同之处是 SSE
+按 ``trade_date`` 查询、能补历史，所以日期 >= 切换点时数据库缺值也允许补。
 
-兜底：QVIX 若再次长期停更（> ``RV_FALLBACK_AFTER_DAYS`` 个自然日），当日改用
+兜底：新源若长期没有数据（> ``RV_FALLBACK_AFTER_DAYS`` 个自然日），当日改用
 「上证综指 20 日年化已实现波动率」的百分位，状态记 ``substituted``。
 只对当天生效——历史缺口不拿代理去填，否则分数会在两种度量之间来回跳。
 与 QVIX 在 2015-02~2026-11 的 2847 个共同交易日上相关性 0.815。
@@ -44,7 +45,9 @@ logger = logging.getLogger(__name__)
 SHANGHAI_TZ = ZoneInfo("Asia/Shanghai")
 # 已实现波动率窗口（交易日）；年化系数用 252。
 RV_WINDOW = 20
-# QVIX 停更超过这么多自然日，才允许当日用代理兜底（短期停更交给 forward-fill）。
+# QVIX 分钟文件冻结、上交所官方 IV 自这天起成为主源（ADR-0006）。
+V4_CUTOVER_DATE = "2026-11-19"
+# 主源停更超过这么多自然日，才允许当日用代理兜底（短期停更交给 forward-fill）。
 RV_FALLBACK_AFTER_DAYS = 21
 
 
@@ -77,39 +80,65 @@ class V4Calculator:
             lookback_days = self._window + 60
         start_date = lookback_start(date, lookback_days)
 
-        db_data = self._db.get_raw_data(K["qvix"], start_date, date)
+        db_data = self._db.get_raw_data(K["iv"], start_date, date)
         fetched_freshly = False
 
-        # DB-first：只补当天。回填历史日期时 end_date != 今天，数据源会直接拒绝，
-        # 所以这里不需要额外的日期判断——fetch_qvix 自己守住这条线。
-        if not self._has_value(db_data, date):
-            result = self._data_manager.fetch(CHAIN, "fetch_qvix", date, date)
+        # DB-first：切换日之后缺失才补（SSE 按 trade_date 查询，可补历史）。
+        if date >= V4_CUTOVER_DATE and not self._has_value(db_data, date):
+            result = self._data_manager.fetch(CHAIN, "fetch_v4_iv", date, date)
             if result.status == DataSourceStatus.HEALTHY and result.data is not None:
                 fetched_freshly = True
                 for _, row in result.data.iterrows():
-                    self._db.upsert_raw_data(date, K["qvix"], float(row["close"]))
+                    self._db.upsert_raw_data(date, K["iv"], float(row["close"]))
                 self._db.commit()
-                db_data = self._db.get_raw_data(K["qvix"], start_date, date)
+                db_data = self._db.get_raw_data(K["iv"], start_date, date)
 
-        scored = self._score_qvix(db_data, date)
+        series = self._combined_series(start_date, date)
+        scored = self._score_series(series, date)
         if scored is not None:
             score, percentile = scored
             save_score(self._db, date, "v4", score, {K["percentile"]: percentile})
             mark_success(self._status, "v4", "database", fetched_freshly)
-            return {"v4": score, "status": "normal", "percentile": percentile}
+            return {"v4": score, "percentile": percentile, "status": "normal"}
 
         # 兜底前先确认「不是今天的取数失败，而是这条源长期没数据」。
-        if self._may_use_proxy(db_data, date):
+        if self._may_use_proxy(series, date):
             logger.warning(
-                "v4: QVIX stale since %s, substituting 20-day realized volatility for %s",
-                db_data["date"].max() if not db_data.empty else "never",
+                "v4: IV stale since %s, substituting 20-day realized volatility for %s",
+                series["date"].max() if not series.empty else "never",
                 date,
             )
             return self._run_proxy(date, lookback_days)
 
-        return missing(self._status, "v4", "No QVIX data", "database")
+        return missing(self._status, "v4", "No IV data", "database")
 
-    # ------------------------------------------------------------------ QVIX
+    # ------------------------------------------------------------------ IV
+
+    def _combined_series(self, start_date: str, date: str) -> pd.DataFrame:
+        """按切换点取数：之前读库里的 QVIX 历史，之后只读 v4_iv。"""
+        frames = []
+        legacy_end = min(
+            date, (pd.Timestamp(V4_CUTOVER_DATE) - pd.Timedelta(days=1)).strftime("%Y-%m-%d")
+        )
+        if start_date <= legacy_end:
+            legacy = self._db.get_raw_data(K["legacy_qvix"], start_date, legacy_end)
+            if not legacy.empty:
+                legacy = legacy.assign(close=legacy["value"]).drop(columns=["value"])
+                frames.append(legacy[["date", "close"]])
+        current_start = max(start_date, V4_CUTOVER_DATE)
+        if current_start <= date:
+            current = self._db.get_raw_data(K["iv"], current_start, date)
+            if not current.empty:
+                current = current.assign(close=current["value"]).drop(columns=["value"])
+                frames.append(current[["date", "close"]])
+        if not frames:
+            return pd.DataFrame(columns=["date", "close"])
+        df = pd.concat(frames, ignore_index=True)
+        df["date"] = pd.to_datetime(df["date"])
+        df["close"] = pd.to_numeric(df["close"], errors="coerce")
+        df = df.dropna(subset=["close"])
+        df = df[df["close"] > 0].sort_values("date")
+        return df.drop_duplicates("date", keep="last").reset_index(drop=True)
 
     def _has_value(self, db_data: pd.DataFrame, date: str) -> bool:
         """当天必须有非空正值：历史 NULL 行（数据中断留下的污染行）不能骗过取数。"""
@@ -118,14 +147,10 @@ class V4Calculator:
         value = db_data[db_data["date"] == date]["value"].iloc[0]
         return bool(pd.notna(value) and value > 0)
 
-    def _score_qvix(self, db_data: pd.DataFrame, date: str) -> tuple[float, float] | None:
-        if db_data.empty:
-            return None
-        df = pd.DataFrame({"date": pd.to_datetime(db_data["date"]), "close": db_data["value"]})
-        df = df.dropna(subset=["close"])
-        df = df[df["close"] > 0].sort_values("date").reset_index(drop=True)
+    def _score_series(self, df: pd.DataFrame, date: str) -> tuple[float, float] | None:
         if df.empty:
             return None
+        df = df.sort_values("date").reset_index(drop=True)
         df["percentile"] = rolling_percentile(df["close"], window=self._window)
         today = df[df["date"] == pd.Timestamp(date)]
         if today.empty:
@@ -136,7 +161,7 @@ class V4Calculator:
         return float(self.calculate_score(percentile)), float(percentile)
 
     def _may_use_proxy(self, db_data: pd.DataFrame, date: str) -> bool:
-        """代理只对「今天」生效，且要求 QVIX 已经长期没有新数据。"""
+        """代理只对「今天」生效，且要求主源已经长期没有新数据。"""
         if date != datetime.now(SHANGHAI_TZ).date().isoformat():
             return False
         if db_data.empty:

@@ -2,7 +2,7 @@
 
 数据来源：`query.sse.com.cn` 的 `SSE_ZQPZ_YSP_GGQQZSXT_YSHQ_QQFXZB_DATE_L`（期权风险指标，
 免费、2015-02-09 起、每个交易日约 770 张 50ETF 合约，字段 IMPLC_VOLATLTY / DELTA_VALUE）。
-用途仅为 V4 的 QVIX 交叉校验（见 fgi/output/qvix_crosscheck.py），不写入数据库、不参与打分。
+V4 的主数据源（2026-11-19 起）与交叉校验（见 fgi/output/qvix_crosscheck.py）共用这份取数逻辑。
 
 复刻方法（ADR-0006 决策 7）：
 - 只取 50ETF（510050）且 IV>0 的合约；
@@ -11,8 +11,9 @@
   按 `weight_near = (T2 - 30) / (T2 - T1)` 线性插到 30 天（30 天在区间外时即线性外推）。
 
 异常口径：
-- 网络/HTTP/JSON 故障由调用方（run_check）捕获并记为跳过；
-- 返回结构不对（缺字段等）不吞，直接抛出——校验自身的崩溃必须让步骤失败、可见。
+- 网络/HTTP/JSON 故障（requests.RequestException / ValueError）在 ``SSESource.fetch_v4_iv``
+  返回 FAILED，让 V4 按缺失处理（必要时 RV20 兜底），由 health gate/freshness 盯住；
+- 返回结构不对（缺字段等）不吞，直接抛出——结构异常必须可见（不变式 2）。
 """
 
 from __future__ import annotations
@@ -22,6 +23,8 @@ from datetime import date, timedelta
 import numpy as np
 import pandas as pd
 import requests
+
+from fgi.collector.base import DataSource, DataSourceResult, DataSourceStatus
 
 SSE_QUERY_URL = "https://query.sse.com.cn/commonQuery.do"
 SSE_RISK_SQL_ID = "SSE_ZQPZ_YSP_GGQQZSXT_YSHQ_QQFXZB_DATE_L"
@@ -110,3 +113,38 @@ def fetch_sse_risk_indicator(trade_date: str) -> list[dict]:
     response.raise_for_status()
     payload = response.json()
     return list(payload.get("result") or [])
+
+
+class SSESource(DataSource):
+    """上交所官方期权风险指标数据源：为 V4 提供 30 天 ATM 隐含波动率（按交易日查询）。"""
+
+    def fetch_daily(self, symbol: str, start_date: str, end_date: str) -> DataSourceResult:
+        return DataSourceResult(None, DataSourceStatus.FAILED, "sse", "not supported")
+
+    def fetch_index_daily(self, symbol: str, start_date: str, end_date: str) -> DataSourceResult:
+        return DataSourceResult(None, DataSourceStatus.FAILED, "sse", "not supported")
+
+    def health_check(self) -> DataSourceStatus:
+        return DataSourceStatus.HEALTHY
+
+    def fetch_v4_iv(self, start_date: str, end_date: str) -> DataSourceResult:
+        """按交易日取 50ETF 期权逐合约 IV，复刻 30 天 ATM 隐含波动率（只有单日）。"""
+        if start_date != end_date:
+            return DataSourceResult(
+                None, DataSourceStatus.FAILED, "sse", "only single trade date supported"
+            )
+        try:
+            rows = fetch_sse_risk_indicator(end_date)
+        except (requests.RequestException, ValueError) as exc:
+            return DataSourceResult(None, DataSourceStatus.FAILED, "sse", str(exc))
+        if not rows:
+            return DataSourceResult(
+                None, DataSourceStatus.FAILED, "sse", f"no SSE rows for {end_date}"
+            )
+        iv = sse_30d_iv(rows, end_date)
+        if iv is None:
+            return DataSourceResult(
+                None, DataSourceStatus.FAILED, "sse", f"not enough SSE contracts for {end_date}"
+            )
+        df = pd.DataFrame({"date": [end_date], "close": [float(iv)]})
+        return DataSourceResult(df, DataSourceStatus.HEALTHY, "sse")

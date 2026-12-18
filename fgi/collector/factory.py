@@ -14,6 +14,7 @@ from fgi.collector.chains import configure_manager
 from fgi.collector.fallback import DataSourceManager
 from fgi.collector.fuyao_source import FuyaoSource
 from fgi.collector.mootdx_source import MootdxSource
+from fgi.collector.sse_source import SSESource
 from fgi.collector.tencent_source import TencentSource
 from fgi.collector.zzshare_source import ZZShareSource
 from fgi.config.settings import AKSHARE_ENABLED, MOOTDX_ENABLED, TENCENT_ENABLED
@@ -54,6 +55,8 @@ def setup_data_manager(extra_fallbacks: bool = True) -> DataSourceManager:
         _try_register(manager, "mootdx", MootdxSource)
     if TENCENT_ENABLED:
         _try_register(manager, "tencent", TencentSource)
+    # 上交所官方逐合约 IV：V4 主源（ADR-0006），不依赖可选包
+    manager.register_source("sse", SSESource())
     if os.getenv("FUYAO_API_KEY", "").strip():
         _try_register(manager, "fuyao", FuyaoSource)
     if _zzshare_available():

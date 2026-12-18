@@ -1,6 +1,6 @@
-"""V4 (QVIX 50ETF 期权隐含波动率) 历史数据回填脚本.
+"""V4 旧主源 QVIX 的历史回填脚本（仅 <= 2026-11-18；2026-11-19 起主源见 backfill_v4_iv.py）.
 
-数据源：ak.index_option_50etf_qvix() — 历史 2015-02-09 起，每日更新。
+数据源：ak.index_option_50etf_qvix() — 历史 2015-02-09 起，但上游已在 2026-11-18 停更。
 raw_data key: v4_qvix (字段 close)
 """
 

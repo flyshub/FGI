@@ -29,7 +29,7 @@ CHAIN_METHODS: dict[str, str] = {
     "v1_pe": "fetch_pe_data",
     "v1_bond": "fetch_bond_yield",
     "v1_pb": "fetch_pb_data",
-    "v4_vol": "fetch_qvix",
+    "v4_vol": "fetch_v4_iv",
     "f1_margin": "fetch_margin_data",
     "f1_market_cap": "fetch_market_cap",
     "f2_fund_position": "fetch_fund_position",
@@ -53,7 +53,7 @@ METHOD_RAW: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "fetch_bond_yield": (("v1_bond_yield",), ("yield_10y",)),
     "fetch_cyb_daily": (("m4_volume",), ("volume",)),
     "fetch_open_sentiment": (("m2_up_num", "m2_down_num"), ("up_num", "down_num")),
-    "fetch_qvix": (("v4_qvix",), ("close",)),
+    "fetch_v4_iv": (("v4_iv",), ("close",)),
 }
 
 # fetch_index_daily 被 m3 与 f3 共用，按链分流到不同 raw_key
@@ -72,7 +72,7 @@ INDICATOR_RAW_KEY: dict[str, str] = {
     "S3": "s3_seal_fund",
     "V1": "v1_pe_ttm",
     "V2": "v1_erp",
-    "V4": "v4_qvix",
+    "V4": "v4_iv",
     "F1": "f1_margin_ratio",
     "F2": "f2_fund_position",
     "F3": "f3_percentile",
@@ -113,7 +113,12 @@ INDICATOR_RAW_KEYS: dict[str, dict[str, str]] = {
         "percentile": "v1_percentile",
     },
     "v2": {"score": "v2_score", "sigmoid_fraction": "v2_sigmoid_fraction"},
-    "v4": {"qvix": "v4_qvix", "percentile": "v4_percentile", "rv": "v4_rv"},
+    "v4": {
+        "iv": "v4_iv",
+        "legacy_qvix": "v4_qvix",
+        "percentile": "v4_percentile",
+        "rv": "v4_rv",
+    },
     "f1": {
         "margin_balance": "f1_margin_balance",
         "market_cap": "f1_market_cap",

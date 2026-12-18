@@ -57,14 +57,14 @@ def test_xcheck_step_failures_are_visible():
     assert xcheck.get("continue-on-error") in (None, False)
     # 交叉校验只提醒、不改数据：必须放在写回（web / DB 快照 / artifact）之后，崩溃不拦当天写回
     names = [s.get("name") or s.get("id") or "" for s in steps]
-    assert names.index("Export web data") < names.index("Cross-check QVIX against SSE official IV")
+    assert names.index("Export web data") < names.index("Cross-check V4 IV against SSE official IV")
     assert names.index("Upload DB snapshot to release") < names.index(
-        "Cross-check QVIX against SSE official IV"
+        "Cross-check V4 IV against SSE official IV"
     )
     assert names.index("Upload run artifacts") < names.index(
-        "Cross-check QVIX against SSE official IV"
+        "Cross-check V4 IV against SSE official IV"
     )
-    assert names.index("Cross-check QVIX against SSE official IV") < names.index(
+    assert names.index("Cross-check V4 IV against SSE official IV") < names.index(
         "Create issue on failure"
     )
     # 交叉校验在 check_result 之后，所以不能依赖 check_result（需在 ordering 中将 check_result 置于前）

@@ -1,4 +1,4 @@
-"""V4 QVIX 交叉校验：用上交所官方逐合约 IV 复刻 30 天 ATM 波动率与库内 QVIX 比对。"""
+"""V4 隐含波动率交叉校验：用上交所官方逐合约 IV 复刻 30 天 ATM 波动率与库内值比对。"""
 
 import logging
 import tempfile
@@ -8,6 +8,8 @@ import pytest
 import requests
 
 from fgi.collector import sse_source
+from fgi.collector.base import DataSourceStatus
+from fgi.collector.sse_source import SSESource
 from fgi.output import qvix_crosscheck as qc
 from fgi.storage.database import Database
 
@@ -105,36 +107,73 @@ class TestSse30dIv:
         assert sse_source.monthly_expiry("2703") == date(2027, 3, 24)
 
 
+class TestSSESource:
+    def test_fetch_v4_iv_returns_single_day_close(self, monkeypatch):
+        monkeypatch.setattr(sse_source, "fetch_sse_risk_indicator", lambda d: _two_expiry_rows())
+        result = SSESource().fetch_v4_iv("2026-12-14", "2026-12-14")
+        assert result.status == DataSourceStatus.HEALTHY
+        assert result.data is not None
+        assert result.data.iloc[0]["date"] == "2026-12-14"
+        assert result.data.iloc[0]["close"] == pytest.approx(13.8)
+
+    def test_network_error_returns_failed(self, monkeypatch):
+        def boom(d):
+            raise requests.ConnectionError("down")
+
+        monkeypatch.setattr(sse_source, "fetch_sse_risk_indicator", boom)
+        result = SSESource().fetch_v4_iv("2026-12-14", "2026-12-14")
+        assert result.status == DataSourceStatus.FAILED
+
+    def test_schema_error_propagates(self, monkeypatch):
+        rows = _two_expiry_rows()
+        for r in rows:
+            del r["CONTRACT_ID"]
+        monkeypatch.setattr(sse_source, "fetch_sse_risk_indicator", lambda d: rows)
+        with pytest.raises(KeyError):
+            SSESource().fetch_v4_iv("2026-12-14", "2026-12-14")
+
+    def test_multi_day_rejected(self):
+        result = SSESource().fetch_v4_iv("2026-12-14", "2026-12-15")
+        assert result.status == DataSourceStatus.FAILED
+
+
 class TestRunCheck:
     def test_within_threshold_not_mismatch(self, db):
-        db.upsert_raw_data("2026-12-14", "v4_qvix", 14.75)
+        db.upsert_raw_data("2026-12-14", "v4_iv", 14.75)
         db.commit()
         result = qc.run_check(db, "2026-12-14", fetch=lambda date: _two_expiry_rows())
         assert result["checked"] is True
         assert result["mismatch"] is False
-        assert result["qvix"] == pytest.approx(14.75)
+        assert result["stored"] == pytest.approx(14.75)
         assert result["sse"] == pytest.approx(13.8)
         assert result["diff"] == pytest.approx(-0.95)
 
     def test_beyond_threshold_is_mismatch(self, db):
-        db.upsert_raw_data("2026-12-14", "v4_qvix", 9.0)
+        db.upsert_raw_data("2026-12-14", "v4_iv", 9.0)
         db.commit()
         result = qc.run_check(db, "2026-12-14", fetch=lambda date: _two_expiry_rows())
         assert result["mismatch"] is True
         assert result["diff"] == pytest.approx(4.8)
 
     def test_exactly_threshold_not_mismatch(self, db):
-        db.upsert_raw_data("2026-12-14", "v4_qvix", 13.8 - qc.XCHECK_THRESHOLD)
+        db.upsert_raw_data("2026-12-14", "v4_iv", 13.8 - qc.XCHECK_THRESHOLD)
         db.commit()
         result = qc.run_check(db, "2026-12-14", fetch=lambda date: _two_expiry_rows())
         assert result["mismatch"] is False
+
+    def test_legacy_date_reads_qvix_key(self, db):
+        db.upsert_raw_data("2026-11-18", "v4_qvix", 14.75)
+        db.commit()
+        result = qc.run_check(db, "2026-11-18", fetch=lambda date: _two_expiry_rows())
+        assert result["checked"] is True
+        assert result["stored"] == pytest.approx(14.75)
 
     def test_no_stored_qvix_skipped(self, db):
         result = qc.run_check(db, "2026-12-14", fetch=lambda date: _two_expiry_rows())
         assert result["checked"] is False
         assert result["mismatch"] is False
         assert result["sse_error"] is False
-        assert "qvix" in result["reason"]
+        assert "v4 IV" in result["reason"]
 
     @pytest.mark.parametrize(
         "exc",
@@ -145,7 +184,7 @@ class TestRunCheck:
         ],
     )
     def test_environment_failure_skipped_not_mismatch(self, db, exc):
-        db.upsert_raw_data("2026-12-14", "v4_qvix", 14.75)
+        db.upsert_raw_data("2026-12-14", "v4_iv", 14.75)
         db.commit()
 
         def boom(date):
@@ -158,7 +197,7 @@ class TestRunCheck:
         assert result["reason"].startswith("sse unavailable:")
 
     def test_empty_sse_rows_skipped(self, db):
-        db.upsert_raw_data("2026-12-14", "v4_qvix", 14.75)
+        db.upsert_raw_data("2026-12-14", "v4_iv", 14.75)
         db.commit()
         result = qc.run_check(db, "2026-12-14", fetch=lambda date: [])
         assert result["checked"] is False
@@ -166,7 +205,7 @@ class TestRunCheck:
         assert "no rows" in result["reason"]
 
     def test_insufficient_contracts_skipped(self, db):
-        db.upsert_raw_data("2026-12-14", "v4_qvix", 14.75)
+        db.upsert_raw_data("2026-12-14", "v4_iv", 14.75)
         db.commit()
         result = qc.run_check(db, "2026-12-14", fetch=lambda date: _chain("2701", 14.0, 16.0))
         assert result["checked"] is False
@@ -175,7 +214,7 @@ class TestRunCheck:
 
     def test_schema_break_propagates_not_swallowed(self, db):
         # 缺字段是上游改契约或解析 bug：不能当作「跳过」吞掉
-        db.upsert_raw_data("2026-12-14", "v4_qvix", 14.75)
+        db.upsert_raw_data("2026-12-14", "v4_iv", 14.75)
         db.commit()
         rows = _two_expiry_rows()
         for r in rows:
@@ -186,7 +225,7 @@ class TestRunCheck:
 
 class TestMain:
     def test_emits_github_output_lines(self, db, monkeypatch, capsys):
-        db.upsert_raw_data("2026-12-14", "v4_qvix", 9.0)
+        db.upsert_raw_data("2026-12-14", "v4_iv", 9.0)
         db.commit()
         monkeypatch.setattr(qc, "fetch_sse_risk_indicator", lambda date: _two_expiry_rows())
         rc = qc.main(["--date", "2026-12-14", "--db", str(db.path)])
@@ -195,10 +234,10 @@ class TestMain:
         assert "mismatch=true" in out
         assert "checked=true" in out
         assert "sse_error=false" in out
-        assert "qvix=9.00" in out and "sse=13.80" in out and "diff=+4.80" in out
+        assert "stored=9.00" in out and "sse=13.80" in out and "diff=+4.80" in out
 
     def test_skip_is_observable_in_output_and_log(self, db, monkeypatch, capsys, caplog):
-        db.upsert_raw_data("2026-12-14", "v4_qvix", 14.75)
+        db.upsert_raw_data("2026-12-14", "v4_iv", 14.75)
         db.commit()
         monkeypatch.setattr(qc, "fetch_sse_risk_indicator", lambda date: [])
         with caplog.at_level(logging.WARNING, logger="fgi.output.qvix_crosscheck"):

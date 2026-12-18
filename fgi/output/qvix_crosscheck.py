@@ -1,9 +1,8 @@
-"""V4 的 QVIX 交叉校验：用上交所官方逐合约 IV 复刻 30 天 ATM 波动率与库内 QVIX 比对。
+"""V4 的隐含波动率交叉校验：用上交所官方逐合约 IV 复刻 30 天 ATM 波动率与库内值比对。
 
-V4 的主序列 QVIX 来自期权论坛（optbbs）自算指数，方法未公开、没有第二方核对，
-2026-11 它悄悄停更了三周才被发现（ADR-0006）。这里每天取上交所「期权风险指标」
-（逐合约隐含波动率，2015-02-09 起免费公开，取数与复刻见 fgi/collector/sse_source.py）
-复刻一个 30 天 ATM 隐含波动率，与当天库里的 v4_qvix 比对。偏离超过阈值就开 issue。
+2026-11-19 起 V4 主源就是这份上交所官方 IV（ADR-0006）；此前是论坛 QVIX。
+这里每天独立重算一次 SSE 30 天 ATM IV，与当天库里落的值（切换前 ``v4_qvix``、
+切换后 ``v4_iv``）比对，偏离超过阈值就开 issue——防的是落库值被冻结/写坏/取错日期。
 
 只是提醒，不改任何数据（不写 raw_data、不参与打分、不拦写回）。
 阈值依据：2026-08~11 共 70 个交易日实测 |SSE 复刻 − QVIX| 中位 0.76、p95 2.34、
@@ -30,6 +29,7 @@ from collections.abc import Callable
 import pandas as pd
 import requests
 
+from fgi.calculator.valuation.v4 import V4_CUTOVER_DATE
 from fgi.collector.sse_source import fetch_sse_risk_indicator, sse_30d_iv
 from fgi.config.settings import DB_PATH
 from fgi.storage.database import Database
@@ -40,14 +40,16 @@ logger = logging.getLogger(__name__)
 XCHECK_THRESHOLD = 4.0
 
 QVIX_RAW_KEY = "v4_qvix"
+V4_IV_RAW_KEY = "v4_iv"
 
 
 def _skip(reason: str, *, sse_error: bool = True) -> dict:
     return {"checked": False, "mismatch": False, "sse_error": sse_error, "reason": reason}
 
 
-def _stored_qvix(db: Database, target_date: str) -> float | None:
-    raw = db.get_raw_data(QVIX_RAW_KEY, target_date, target_date)
+def _stored_value(db: Database, target_date: str) -> float | None:
+    raw_key = V4_IV_RAW_KEY if target_date >= V4_CUTOVER_DATE else QVIX_RAW_KEY
+    raw = db.get_raw_data(raw_key, target_date, target_date)
     if raw.empty:
         return None
     values = pd.to_numeric(raw["value"], errors="coerce").dropna()
@@ -61,14 +63,14 @@ def run_check(
     fetch: Callable[[str], list[dict]] | None = None,
     threshold: float = XCHECK_THRESHOLD,
 ) -> dict:
-    """当天库内 QVIX 与 SSE 官方 IV 复刻值比对。
+    """当天库内 V4 隐含波动率（QVIX 或 v4_iv）与 SSE 官方 IV 复刻值比对。
 
     环境类故障（取数网络/JSON、无数据、无 QVIX）返回 checked=False、mismatch=False；
     结构异常不吞，向上抛（步骤应失败并开单）。
     """
-    qvix = _stored_qvix(db, target_date)
-    if qvix is None:
-        return _skip("no qvix stored for date", sse_error=False)
+    stored = _stored_value(db, target_date)
+    if stored is None:
+        return _skip("no v4 IV stored for date", sse_error=False)
 
     handler = fetch or fetch_sse_risk_indicator
     try:
@@ -85,11 +87,11 @@ def run_check(
     if sse is None:
         return _skip("not enough sse contracts")
 
-    diff = sse - qvix
+    diff = sse - stored
     return {
         "checked": True,
         "mismatch": abs(diff) > threshold,
-        "qvix": qvix,
+        "stored": stored,
         "sse": sse,
         "diff": diff,
         "reason": "",
@@ -103,7 +105,7 @@ def _emit(line: str) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Cross-check stored QVIX vs SSE official IV")
+    parser = argparse.ArgumentParser(description="Cross-check stored V4 IV vs SSE official IV")
     parser.add_argument("--date", required=True, help="Target date (YYYY-MM-DD)")
     parser.add_argument("--db", default=str(DB_PATH))
     args = parser.parse_args(argv)
@@ -114,26 +116,26 @@ def main(argv: list[str] | None = None) -> int:
     mismatch = bool(result["mismatch"])
     checked = bool(result["checked"])
     if not checked:
-        logger.warning("QVIX cross-check skipped on %s: %s", args.date, result["reason"])
+        logger.warning("V4 IV cross-check skipped on %s: %s", args.date, result["reason"])
     elif mismatch:
         logger.warning(
-            "QVIX cross-check mismatch on %s: qvix=%.2f sse=%.2f diff=%+.2f",
+            "V4 IV cross-check mismatch on %s: stored=%.2f sse=%.2f diff=%+.2f",
             args.date,
-            result["qvix"],
+            result["stored"],
             result["sse"],
             result["diff"],
         )
     else:
         logger.info(
-            "QVIX cross-check ok on %s: qvix=%.2f sse=%.2f diff=%+.2f",
+            "V4 IV cross-check ok on %s: stored=%.2f sse=%.2f diff=%+.2f",
             args.date,
-            result["qvix"],
+            result["stored"],
             result["sse"],
             result["diff"],
         )
 
     detail = (
-        f"qvix={result['qvix']:.2f},sse={result['sse']:.2f},diff={result['diff']:+.2f}"
+        f"stored={result['stored']:.2f},sse={result['sse']:.2f},diff={result['diff']:+.2f}"
         if checked
         else f"skipped:{result['reason']}"
     )
