@@ -142,3 +142,52 @@ class TestSendFgiReport:
     def test_transport_failure_propagates(self, db, monkeypatch):
         ok, _ = self._send(db, monkeypatch, transport_result=False)
         assert ok is False
+
+
+class TestPayloadTemplate:
+    def test_post_uses_html_template(self, monkeypatch):
+        seen = {}
+        monkeypatch.setattr(
+            pushplus.requests,
+            "post",
+            lambda url, json, timeout: seen.update(json) or _Resp(200, {"code": 200}),
+        )
+        assert pushplus._post("tok", "t", "<div>hi</div>") is True
+        assert seen["template"] == "html"
+
+    def test_stale_report_note_and_footer_in_html(self, db, monkeypatch):
+        captured = {}
+        monkeypatch.setattr(
+            pushplus,
+            "_broadcast",
+            lambda title, content: captured.update(content=content) or True,
+        )
+        pushplus.send_fgi_report(
+            db,
+            fgi_raw=60.0,
+            dimension_scores={},
+            indicator_results={},
+            health=90.0,
+            date_str="2024-01-10",
+            decision_matrix=None,
+        )
+        assert "不是今天" in captured["content"]
+        assert "2024-01-10" in captured["content"]
+        assert "background:#111c33" in captured["content"]
+
+    def test_send_alert_escapes_html(self, monkeypatch):
+        captured = {}
+        monkeypatch.setattr(
+            pushplus, "_broadcast", lambda title, content: captured.update(content=content) or True
+        )
+        pushplus.send_alert("t", "<b>x</b>\nline")
+        assert "&lt;b&gt;x&lt;/b&gt;" in captured["content"]
+        assert "white-space:pre-wrap" in captured["content"]
+
+    def test_too_long_content_rejected_instead_of_truncated(self, monkeypatch):
+        called = []
+        monkeypatch.setattr(
+            pushplus.requests, "post", lambda *a, **k: called.append(1) or _Resp(200, {"code": 200})
+        )
+        assert pushplus._post("tok", "t", "x" * 20001) is False
+        assert called == []

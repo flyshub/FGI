@@ -5,6 +5,7 @@ Thin HTTP transport layer. Markdown/HTML rendering lives in renderer.py.
 
 from __future__ import annotations
 
+import html as html_lib
 import logging
 import os
 from datetime import datetime, timedelta
@@ -14,7 +15,7 @@ import requests
 from fgi.common.utils import extract_indicator_score
 from fgi.output.renderer import (
     INDICATOR_NAMES,
-    build_fgi_markdown,
+    build_fgi_html,
 )
 from fgi.output.signal_report import render_zone_context_card
 from fgi.storage.database import Database  # noqa: F811 — type hints only
@@ -22,16 +23,26 @@ from fgi.storage.database import Database  # noqa: F811 — type hints only
 logger = logging.getLogger(__name__)
 
 
+PUSHPLUS_MAX_CONTENT = 20000  # 非会员内容上限 2 万字（文档 limit）
+
+
 def _post(token: str, title: str, content: str, to: str | None = None) -> bool:
     """Send to a single PushPlus token (optionally to friend tokens). Returns True on success."""
     if not token:
+        return False
+    if len(content) > PUSHPLUS_MAX_CONTENT:
+        logger.error(
+            "PushPlus content too long: %d > %d chars; refusing to send truncated report",
+            len(content),
+            PUSHPLUS_MAX_CONTENT,
+        )
         return False
 
     payload = {
         "token": token,
         "title": title,
         "content": content,
-        "template": "markdown",
+        "template": "html",
     }
     if to:
         payload["to"] = to
@@ -162,14 +173,12 @@ def send_fgi_report(
 
     # 数据日期与今天不一致时，必须在卡片最上方说明——否则读者会把旧数据当今日
     today = datetime.now().strftime("%Y-%m-%d")
-    stale_banner = ""
+    stale_note = ""
     if date_str != today:
-        stale_banner = (
-            f"> ⚠️ **数据日期 {date_str}**，不是今天（{today}）。行情源尚未更新或当日未生成。\n\n"
-        )
+        stale_note = f"数据日期 {date_str}，不是今天（{today}）。行情源尚未更新或当日未生成。"
 
     # Pure rendering
-    content = build_fgi_markdown(
+    content = build_fgi_html(
         fgi_raw,
         dimension_scores,
         indicator_results,
@@ -180,9 +189,9 @@ def send_fgi_report(
         movers=movers,
         decision_matrix=decision_matrix,
         signal_card=signal_card,
+        stale_note=stale_note,
+        footer_ts=f"{date_str} {ts}",
     )
-    content = stale_banner + content
-    content += f"\n\n---\n`{date_str} {ts}`"
 
     # HTTP transport
     return _broadcast(f"📊 A股恐贪指数 · {date_str} {ts}", content)
@@ -190,4 +199,8 @@ def send_fgi_report(
 
 def send_alert(title: str, content: str) -> bool:
     """Send an alert message via PushPlus. Returns True on success."""
-    return _broadcast(title, content)
+    escaped = html_lib.escape(content)
+    return _broadcast(
+        title,
+        '<div style="white-space:pre-wrap;font-size:13px;line-height:1.6;">' + escaped + "</div>",
+    )
