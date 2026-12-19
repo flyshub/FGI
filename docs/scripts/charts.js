@@ -242,7 +242,8 @@ function initIndicatorChart(scores, statuses, extremeSignals) {
   const chart = echarts.init(dom);
   registerChart('indicator', chart);
 
-  const names = { M1: '涨停板数', M2: '散户意愿', M3: '偏离60日线', M4: '创业板活跃', S2: '股吧热度', S3: '封单量', V1: '风险溢价', V2: 'ΔERP Z', V4: '期权波动', F1: '融资余额', F2: '基金仓位', F3: '主力偏好' };
+  const names = { M1: '涨停板数', M2: '散户意愿', M3: '偏离60日线', M4: '创业板活跃', S2: '股吧热度', S3: '封单量', V1: '风险溢价', V2: 'ERP 偏离', V4: '期权隐含波动率', F1: '融资余额', F2: '基金仓位', F3: '主力偏好' };
+  const indDim = { M1: '动量', M2: '动量', M3: '动量', M4: '动量', S2: '情绪', S3: '情绪', V1: '估值', V2: '估值', V4: '波动率', F1: '资金', F2: '资金', F3: '资金' };
   const indOrder = ['M1','M2','M3','M4','S2','S3','V1','V2','V4','F1','F2','F3'];
   const vals = indOrder.map(k => (scores && scores[k] != null) ? scores[k] : null);
 
@@ -268,14 +269,14 @@ function initIndicatorChart(scores, statuses, extremeSignals) {
         const key = indOrder[idx];
         const st = (statuses && statuses[key]) || 'normal';
         const stLabel = st !== 'normal' ? ` (${st})` : '';
-        return `<strong>${names[p.name] || p.name}</strong><br/>得分: <strong>${p.value != null ? p.value.toFixed(1) : '--'}</strong>${stLabel}`;
+        return `<strong>${indDim[key] || ''} · ${names[key] || p.name}</strong>（${key}）<br/>得分: <strong>${p.value != null ? p.value.toFixed(1) : '--'}</strong>${stLabel}`;
       }
     },
-    grid: { left: 70, right: 20, top: 5, bottom: 20 },
+    grid: { left: 70, right: 20, top: 8, bottom: 48 },
     xAxis: {
       type: 'category',
-      data: indOrder.map(k => names[k] || k),
-      axisLabel: { fontSize: 11, interval: 0, rotate: 30, color: '#6b7280' },
+      data: indOrder.map(k => `${indDim[k] || ''}\n${names[k] || k}`),
+      axisLabel: { fontSize: 10, interval: 0, lineHeight: 14, color: '#6b7280' },
     },
     yAxis: { type: 'value', min: 0, max: 100, splitLine: { lineStyle: { type: 'dashed', color: '#e0e0e0' } } },
     series: [{
@@ -355,7 +356,7 @@ function initTrendChart(indicatorsHistory) {
 
   const dimNames = { momentum: '动量', sentiment: '情绪', valuation: '估值', volatility: '波动率', funding: '资金' };
   const dimIndicators = { momentum: ['M1','M2','M3','M4'], sentiment: ['S2','S3'], valuation: ['V1','V2'], volatility: ['V4'], funding: ['F1','F2','F3'] };
-  const indNames = { M1:'涨停板数',M2:'散户意愿',M3:'偏离60日线',M4:'创业板活跃',S2:'股吧热度',S3:'封单量',V1:'风险溢价',V2:'ΔERP Z',V4:'期权波动',F1:'融资余额',F2:'基金仓位',F3:'主力偏好' };
+  const indNames = { M1:'动量 · 涨停板数',M2:'动量 · 散户意愿',M3:'动量 · 偏离60日线',M4:'动量 · 创业板活跃',S2:'情绪 · 股吧热度',S3:'情绪 · 封单量',V1:'估值 · 风险溢价',V2:'估值 · ERP 偏离',V4:'波动率 · 期权隐含波动率',F1:'资金 · 融资余额',F2:'资金 · 基金仓位',F3:'资金 · 主力偏好' };
 
   const trendType = document.getElementById('trend-type');
   const trendSeries = document.getElementById('trend-series');

@@ -90,6 +90,10 @@ function renderDashboard(data) {
 
   document.getElementById('fgi-value').textContent = fgi != null ? fgi.toFixed(1) : '--';
   document.getElementById('fgi-value').style.color = zone.color;
+  const heroDate = document.getElementById('hero-date');
+  if (heroDate) heroDate.textContent = data.date || '';
+  const pin = document.getElementById('fgi-pin');
+  if (pin && fgi != null) pin.style.left = `${Math.max(0, Math.min(100, fgi))}%`;
   const zoneEl = document.getElementById('fgi-zone');
   zoneEl.textContent = zone.label;
   zoneEl.style.color = zone.color;
@@ -101,6 +105,8 @@ function renderDashboard(data) {
   trendEl.title = '较上一交易日的变化';
 
   const hs = data.health_score;
+  const healthValue = document.getElementById('stat-health-value');
+  if (healthValue) healthValue.textContent = hs != null ? `${Math.round(hs)}` : '--';
   const healthFill = document.getElementById('health-fill');
   if (hs != null) {
     healthFill.style.width = hs + '%';
@@ -110,6 +116,15 @@ function renderDashboard(data) {
   }
 
   document.getElementById('stat-percentile').textContent = data.percentile_label || `分位 ${data.percentile}%`;
+
+  const dims = data.dimensions || {};
+  ['momentum', 'sentiment', 'valuation', 'volatility', 'funding'].forEach(k => {
+    const v = dims[k];
+    const bar = document.getElementById(`dim-bar-${k}`);
+    const val = document.getElementById(`dim-val-${k}`);
+    if (bar) bar.style.width = v != null ? `${Math.max(0, Math.min(100, v))}%` : '0';
+    if (val) val.textContent = v != null ? v.toFixed(1) : '--';
+  });
 
   const noteEl = document.getElementById('extreme-note');
   if (data.extreme_note) {
@@ -146,7 +161,7 @@ function renderDecisionMatrix(data) {
       const key = `${s}_${v}`;
       const label = QUADRANT_LABELS[key] || '?';
       const hl = s === curSent && v === curVal;
-      html += `<div class="matrix-cell${hl ? ' highlight' : ''}">${escapeHtml(label)}</div>`;
+      html += `<div class="matrix-cell${hl ? ' highlight' : ''}">${hl ? '<span class="current-tag">当前位置</span>' : ''}${escapeHtml(label)}</div>`;
     });
   });
   container.innerHTML = html;
