@@ -260,23 +260,31 @@ function initIndicatorChart(scores, statuses, extremeSignals) {
     return '#1976d2';
   });
 
+  const legend = document.getElementById('indicator-legend');
+  if (legend) {
+    legend.innerHTML = indOrder.map((k, i) => {
+      const st = (statuses && statuses[k]) || 'normal';
+      const v = vals[i];
+      return `<span class="indicator-chip${st !== 'normal' ? ' ' + escapeHtml(st) : ''}"><b>${escapeHtml(indDim[k])} · ${escapeHtml(names[k])}</b><em>${escapeHtml(k)} · ${v != null ? v.toFixed(1) : '--'}</em></span>`;
+    }).join('');
+  }
+
   chart.setOption({
     tooltip: {
       trigger: 'axis',
       formatter: params => {
         const p = params[0];
-        const idx = indOrder.indexOf(p.name);
-        const key = indOrder[idx];
+        const key = indOrder[p.dataIndex];
         const st = (statuses && statuses[key]) || 'normal';
         const stLabel = st !== 'normal' ? ` (${st})` : '';
         return `<strong>${indDim[key] || ''} · ${names[key] || p.name}</strong>（${key}）<br/>得分: <strong>${p.value != null ? p.value.toFixed(1) : '--'}</strong>${stLabel}`;
       }
     },
-    grid: { left: 70, right: 20, top: 8, bottom: 48 },
+    grid: { left: 70, right: 20, top: 8, bottom: 30 },
     xAxis: {
       type: 'category',
-      data: indOrder.map(k => `${indDim[k] || ''}\n${names[k] || k}`),
-      axisLabel: { fontSize: 10, interval: 0, lineHeight: 14, color: '#6b7280' },
+      data: indOrder.map(k => `${k}`),
+      axisLabel: { fontSize: 11, interval: 0, fontWeight: 600, color: '#556074' },
     },
     yAxis: { type: 'value', min: 0, max: 100, splitLine: { lineStyle: { type: 'dashed', color: '#e0e0e0' } } },
     series: [{

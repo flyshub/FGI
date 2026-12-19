@@ -148,7 +148,8 @@ header h1 { font-size: 1.12rem; font-weight: 700; letter-spacing: 0.01em; line-h
 }
 .matrix-header, .matrix-row-header { background: #f4f7fb; border-color: transparent; min-height: 42px; font-weight: 700; color: #667085; }
 .matrix-row-header { min-width: 0; }
-.matrix-header sup { font-size: 0.62rem; font-weight: 500; margin-left: 3px; color: #9aa3b3; }
+.matrix-header { font-size: 0.72rem; line-height: 1.35; }
+.matrix-header sup { display: block; font-size: 0.6rem; font-weight: 500; margin: 1px 0 0; color: #9aa3b3; }
 .matrix-cell.soft { background: #f8fafd; }
 .matrix-cell.watch { background: #fffaf2; border-color: #f5dfbc; color: #8d5c0e; }
 .matrix-cell.caution { background: #fff7e6; border-color: #ecc98e; color: #9a6405; font-weight: 650; }
@@ -261,3 +262,12 @@ footer { text-align: center; padding: 20px 12px 14px; font-size: 0.75rem; color:
   margin-left: 6px; padding: 2px 8px; font-size: 0.8rem; cursor: pointer;
   border: 1px solid #d97706; background: #fff; color: #92400e; border-radius: 4px;
 }
+
+/* Indicator legend: gives every bar a readable dimension + name */
+.indicator-legend { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 6px; }
+.indicator-chip { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; padding: 5px 8px; background: #f7f9fc; border: 1px solid #eef2f8; border-radius: 8px; font-size: 0.7rem; line-height: 1.35; }
+.indicator-chip b { color: #344054; font-weight: 600; }
+.indicator-chip em { font-style: normal; color: #6b7486; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.indicator-chip.degraded, .indicator-chip.forward_fill, .indicator-chip.substituted { background: #fff8e8; border-color: #f1d49a; }
+.indicator-chip.missing, .indicator-chip.error { background: #fff1f1; border-color: #f1c1c1; }
+@media (max-width: 767px) { .indicator-legend { grid-template-columns: 1fr; } }
