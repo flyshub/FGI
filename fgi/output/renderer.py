@@ -676,10 +676,8 @@ def build_fgi_html(
         '<div style="margin-top:16px;height:10px;border-radius:999px;background:#2b3a55;overflow:hidden;">'
         f'<div style="width:{_clamp(fgi_raw):.1f}%;height:10px;border-radius:999px;'
         f'background:{level_color};"></div></div>'
-        '<table width="100%" cellspacing="0" cellpadding="0" style="width:100%;margin-top:4px;">'
-        '<tr><td style="font-size:10px;color:#8ea0ba;">0 极度恐惧</td>'
-        '<td align="center" style="font-size:10px;color:#8ea0ba;">50 中性</td>'
-        '<td align="right" style="font-size:10px;color:#8ea0ba;">100 极度贪婪</td></tr></table>'
+        '<div style="margin-top:4px;display:flex;justify-content:space-between;font-size:10px;color:#8ea0ba;">'
+        "<span>0 极度恐惧</span><span>50 中性</span><span>100 极度贪婪</span></div>"
         '<table width="100%" cellspacing="0" cellpadding="0" '
         'style="width:100%;margin-top:14px;border-collapse:separate;border-spacing:0 8px;">'
         '<tr><td width="50%" style="padding-right:4px;vertical-align:top;">'
@@ -723,23 +721,18 @@ def build_fgi_html(
         sents_display = ["恐惧<br>&lt;35", "中性<br>35-65", "贪婪<br>&gt;65"]
         vals = ["低估", "合理", "高估"]
         vals_display = ["低估<br>&lt;25%", "合理<br>25-75%", "高估<br>&gt;75%"]
+        th_style = "padding:6px 4px;border:1px solid #e2e8f0;background:#f8fafc;"
         matrix = [
             '<table width="100%" cellspacing="0" cellpadding="0" '
-            'style="width:100%;border-collapse:collapse;font-size:10px;margin:0;">'
-            '<tr><th style="padding:6px 4px;border:1px solid #e2e8f0;background:#f8fafc;'
-            'color:#64748b;font-weight:600;text-align:center;">情绪＼估值<sup>沪深300</sup></th>'
+            'style="width:100%;border-collapse:collapse;font-size:10px;margin:0;'
+            'text-align:center;color:#64748b;">'
+            f'<tr><th style="{th_style}">情绪＼估值<sup>沪深300</sup></th>'
         ]
         for v_disp in vals_display:
-            matrix.append(
-                '<th style="padding:6px 4px;border:1px solid #e2e8f0;background:#f8fafc;'
-                f'color:#64748b;font-weight:600;text-align:center;">{v_disp}</th>'
-            )
+            matrix.append(f'<th style="{th_style}">{v_disp}</th>')
         matrix.append("</tr>")
         for si, s in enumerate(sents_raw):
-            cells = [
-                '<th style="padding:6px 4px;border:1px solid #e2e8f0;background:#f8fafc;'
-                f'color:#64748b;font-weight:600;text-align:center;">{sents_display[si]}</th>'
-            ]
+            cells = [f'<th style="{th_style}">{sents_display[si]}</th>']
             for v in vals:
                 q, _ = QUADRANT_TABLE.get((s, v), ("?", ""))
                 hl = s == sent and v == val
@@ -748,7 +741,7 @@ def build_fgi_html(
                 color = "#92400e" if hl else "#475569"
                 weight = "700" if hl else "400"
                 cells.append(
-                    f'<td style="padding:8px 3px;border:{border};background:{bg};text-align:center;'
+                    f'<td style="padding:8px 3px;border:{border};background:{bg};'
                     f'color:{color};font-weight:{weight};font-size:11px;">{q}</td>'
                 )
             matrix.append("<tr>" + "".join(cells) + "</tr>")
@@ -898,28 +891,11 @@ def build_fgi_html(
         out.append(_section("📈 最大变动", mv_table))
 
     # Summary
-    dim_avgs: dict[str, float | None] = {}
-    for dim in DIMENSION_INDICATORS:
-        vals = [
-            extract_indicator_score(indicator_results.get(n, {}), n)
-            for n in DIMENSION_INDICATORS[dim]
-        ]
-        clean = [float(v) for v in vals if v is not None]
-        dim_avgs[dim] = sum(clean) / len(clean) if clean else None
     summary: list[str] = []
     summary.append(
         f'<div style="margin:4px 0;font-size:12px;line-height:1.6;">• FGI <strong>{fgi_raw:.1f}</strong>'
         f"（{_h(level)}），{_h(pos)}</div>"
     )
-    dim_line = " · ".join(
-        f"{_h(DIMENSION_NAMES[d])} {dim_avgs[d]:.0f}"
-        for d in DIMENSION_INDICATORS
-        if dim_avgs[d] is not None
-    )
-    if dim_line:
-        summary.append(
-            f'<div style="margin:4px 0;font-size:12px;line-height:1.6;">• 维度：{dim_line}</div>'
-        )
     if movers:
         mover_str = " · ".join(
             f"{_h(label)} {('🔼' if delta > 0 else '🔽')}{abs(delta):.0f}"
