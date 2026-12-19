@@ -5,7 +5,6 @@ Thin HTTP transport layer. Markdown/HTML rendering lives in renderer.py.
 
 from __future__ import annotations
 
-import html as html_lib
 import logging
 import os
 from datetime import datetime, timedelta
@@ -16,6 +15,7 @@ from fgi.common.utils import extract_indicator_score
 from fgi.output.renderer import (
     INDICATOR_NAMES,
     build_fgi_html,
+    build_fgi_markdown,
 )
 from fgi.output.signal_report import render_zone_context_card
 from fgi.storage.database import Database  # noqa: F811 — type hints only
@@ -26,7 +26,9 @@ logger = logging.getLogger(__name__)
 PUSHPLUS_MAX_CONTENT = 20000  # 非会员内容上限 2 万字（文档 limit）
 
 
-def _post(token: str, title: str, content: str, to: str | None = None) -> bool:
+def _post(
+    token: str, title: str, content: str, to: str | None = None, template: str = "html"
+) -> bool:
     """Send to a single PushPlus token (optionally to friend tokens). Returns True on success."""
     if not token:
         return False
@@ -42,7 +44,7 @@ def _post(token: str, title: str, content: str, to: str | None = None) -> bool:
         "token": token,
         "title": title,
         "content": content,
-        "template": "html",
+        "template": template,
     }
     if to:
         payload["to"] = to
@@ -59,7 +61,7 @@ def _post(token: str, title: str, content: str, to: str | None = None) -> bool:
         return False
 
 
-def _broadcast(title: str, content: str) -> bool:
+def _broadcast(title: str, content: str, template: str = "html") -> bool:
     """Push to primary account and all friend subscribers via friend-message API.
 
     Sends two API calls when friends are configured:
@@ -73,12 +75,12 @@ def _broadcast(title: str, content: str) -> bool:
         return False
 
     # 1. Always send to self first
-    ok = _post(primary, title, content)
+    ok = _post(primary, title, content, template=template)
 
     # 2. Optionally send to friends via to parameter
     friends = os.getenv("FGI_PUSHPLUS_FRIENDS", "")
     if friends:
-        if _post(primary, title, content, to=friends):
+        if _post(primary, title, content, to=friends, template=template):
             ok = True
         else:
             logger.warning("PushPlus friend push failed, but self push may have succeeded")
@@ -193,14 +195,40 @@ def send_fgi_report(
         footer_ts=f"{date_str} {ts}",
     )
 
-    # HTTP transport
-    return _broadcast(f"📊 A股恐贪指数 · {date_str} {ts}", content)
+    title = f"📊 A股恐贪指数 · {date_str} {ts}"
+
+    def markdown_fallback() -> str:
+        body = build_fgi_markdown(
+            fgi_raw,
+            dimension_scores,
+            indicator_results,
+            health,
+            date_str,
+            prev_scores=prev_scores,
+            fgi_percentile_result=fgi_percentile_result,
+            movers=movers,
+            decision_matrix=decision_matrix,
+            signal_card=signal_card,
+        )
+        prefix = f"> ⚠️ {stale_note}\n\n" if stale_note else ""
+        return f"{prefix}{body}\n\n生成时间：{date_str} {ts}"
+
+    # HTTP transport: oversized HTML degrades to Markdown instead of a hard failure.
+    if len(content) > PUSHPLUS_MAX_CONTENT:
+        logger.warning(
+            "PushPlus HTML report too long (%d > %d); falling back to Markdown",
+            len(content),
+            PUSHPLUS_MAX_CONTENT,
+        )
+        return _broadcast(title, markdown_fallback(), template="markdown")
+
+    if _broadcast(title, content):
+        return True
+
+    logger.warning("PushPlus HTML push failed; retrying with Markdown fallback")
+    return _broadcast(title, markdown_fallback(), template="markdown")
 
 
 def send_alert(title: str, content: str) -> bool:
-    """Send an alert message via PushPlus. Returns True on success."""
-    escaped = html_lib.escape(content)
-    return _broadcast(
-        title,
-        '<div style="white-space:pre-wrap;font-size:13px;line-height:1.6;">' + escaped + "</div>",
-    )
+    """Send an alert message as Markdown via PushPlus. Returns True on success."""
+    return _broadcast(title, content, template="markdown")

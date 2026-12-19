@@ -84,7 +84,9 @@ class TestBroadcast:
         monkeypatch.delenv("FGI_PUSHPLUS_FRIENDS", raising=False)
         calls = []
         monkeypatch.setattr(
-            pushplus, "_post", lambda tok, title, content, to=None: calls.append(to) or True
+            pushplus,
+            "_post",
+            lambda tok, title, content, to=None, template="html": calls.append(to) or True,
         )
         assert pushplus._broadcast("t", "c") is True
         assert calls == [None]
@@ -92,7 +94,9 @@ class TestBroadcast:
     def test_friends_failure_does_not_undo_primary(self, monkeypatch):
         monkeypatch.setenv("FGI_PUSHPLUS_TOKEN", "tok")
         monkeypatch.setenv("FGI_PUSHPLUS_FRIENDS", "friend")
-        monkeypatch.setattr(pushplus, "_post", lambda tok, title, content, to=None: to is None)
+        monkeypatch.setattr(
+            pushplus, "_post", lambda tok, title, content, to=None, template="html": to is None
+        )
         assert pushplus._broadcast("t", "c") is True
 
     def test_all_failures_return_false(self, monkeypatch):
@@ -106,7 +110,7 @@ class TestSendFgiReport:
     def _send(self, db, monkeypatch, transport_result=True):
         captured = {}
 
-        def fake_broadcast(title, content):
+        def fake_broadcast(title, content, template="html"):
             captured["title"] = title
             captured["content"] = content
             return transport_result
@@ -160,7 +164,9 @@ class TestPayloadTemplate:
         monkeypatch.setattr(
             pushplus,
             "_broadcast",
-            lambda title, content: captured.update(content=content) or True,
+            lambda title, content, template="html": (
+                captured.update(content=content, template=template) or True
+            ),
         )
         pushplus.send_fgi_report(
             db,
@@ -175,14 +181,61 @@ class TestPayloadTemplate:
         assert "2024-01-10" in captured["content"]
         assert "background:#111c33" in captured["content"]
 
-    def test_send_alert_escapes_html(self, monkeypatch):
+    def test_send_alert_uses_markdown_template(self, monkeypatch):
         captured = {}
         monkeypatch.setattr(
-            pushplus, "_broadcast", lambda title, content: captured.update(content=content) or True
+            pushplus,
+            "_broadcast",
+            lambda title, content, template="html": (
+                captured.update(content=content, template=template) or True
+            ),
         )
-        pushplus.send_alert("t", "<b>x</b>\nline")
-        assert "&lt;b&gt;x&lt;/b&gt;" in captured["content"]
-        assert "white-space:pre-wrap" in captured["content"]
+        pushplus.send_alert("t", "**x**\nline")
+        assert captured["template"] == "markdown"
+        assert captured["content"] == "**x**\nline"
+
+    def test_oversized_html_falls_back_to_markdown(self, db, monkeypatch):
+        seen = {}
+
+        def fake_broadcast(title, content, template="html"):
+            seen["template"] = template
+            seen["content"] = content
+            return True
+
+        monkeypatch.setattr(pushplus, "build_fgi_html", lambda *a, **k: "x" * 20001)
+        monkeypatch.setattr(pushplus, "_broadcast", fake_broadcast)
+        ok = pushplus.send_fgi_report(
+            db,
+            fgi_raw=60.0,
+            dimension_scores={},
+            indicator_results={},
+            health=90.0,
+            date_str="2024-01-10",
+            decision_matrix=None,
+        )
+        assert ok is True
+        assert seen["template"] == "markdown"
+        assert "FGI: 60.0" in seen["content"]
+
+    def test_html_failure_retries_markdown(self, db, monkeypatch):
+        calls = []
+
+        def fake_broadcast(title, content, template="html"):
+            calls.append(template)
+            return template == "markdown"
+
+        monkeypatch.setattr(pushplus, "_broadcast", fake_broadcast)
+        ok = pushplus.send_fgi_report(
+            db,
+            fgi_raw=60.0,
+            dimension_scores={},
+            indicator_results={},
+            health=90.0,
+            date_str="2024-01-10",
+            decision_matrix=None,
+        )
+        assert ok is True
+        assert calls == ["html", "markdown"]
 
     def test_too_long_content_rejected_instead_of_truncated(self, monkeypatch):
         called = []

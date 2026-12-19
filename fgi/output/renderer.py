@@ -60,11 +60,34 @@ _DIM_COLORS = {
     "funding": "#FFF8E1",
 }
 
-STATUS_LABELS = {
-    "normal": "",  # 不展示，默认就是好
-    "degraded": "⚠️",  # 数据降级（2+天延迟）
-    "missing": "❌",  # 数据缺失
+STATUS_META = {
+    "normal": {"mark": "", "issue": "", "pill": "正常", "color": "#166534"},
+    "degraded": {"mark": "⚠️", "issue": "前向填充", "pill": "前向填充", "color": "#9a3412"},
+    "forward_fill": {"mark": "⚠️", "issue": "前向填充", "pill": "前向填充", "color": "#9a3412"},
+    "missing": {"mark": "❌", "issue": "缺失", "pill": "缺失", "color": "#991b1b"},
+    "substituted": {"mark": "◆", "issue": "替代估算", "pill": "替代估算", "color": "#5b21b6"},
+    "error": {"mark": "❌", "issue": "取数错误", "pill": "取数错误", "color": "#991b1b"},
+    "unknown": {"mark": "❓", "issue": "状态未知", "pill": "状态未知", "color": "#9a3412"},
 }
+
+STATUS_LABELS = {status: meta["mark"] for status, meta in STATUS_META.items()}
+
+
+def _status_meta(status: str | None) -> dict:
+    """Single source of truth for status label/color/issue text."""
+    return STATUS_META.get(status or "", STATUS_META["unknown"])
+
+
+def _collect_issues(indicator_results: dict | None) -> list[str]:
+    """List degraded indicators once, shared by Markdown and HTML renderers."""
+    issues: list[str] = []
+    for name, r in (indicator_results or {}).items():
+        st = r.get("status") if isinstance(r, dict) else None
+        issue = _status_meta(st)["issue"]
+        if issue:
+            issues.append(f"{INDICATOR_NAMES.get(name, name)} {issue}")
+    return issues
+
 
 FGI_LEVELS = [
     (20, "极度恐惧"),
@@ -152,17 +175,7 @@ def fgi_header(
     pos, extreme_note = hist_fgi_percentile or ("暂无历史参考", "")
     trend = fgi_trend(fgi, prev_scores)
 
-    issues = []
-    if indicator_results:
-        for name, r in indicator_results.items():
-            st = r.get("status") if isinstance(r, dict) else None
-            label = _h(INDICATOR_NAMES.get(name, name))
-            if st == "degraded":
-                issues.append(f"{label} 前向填充")
-            elif st == "missing":
-                issues.append(f"{label} 缺失")
-            elif st == "substituted":
-                issues.append(f"{label} 替代估算")
+    issues = _collect_issues(indicator_results)
 
     from fgi.config.settings import HEALTHY_THRESHOLD
 
@@ -493,9 +506,7 @@ _HTML_DIM_TINTS = {
 }
 
 
-def _clamp(v: float | None) -> float:
-    if v is None:
-        return 0.0
+def _clamp(v: float) -> float:
     return max(0.0, min(100.0, float(v)))
 
 
@@ -508,15 +519,11 @@ def _pill(text: str, bg: str, fg: str) -> str:
 
 
 def _status_pill(status: str) -> str:
-    if status == "degraded":
-        label, color = "前向填充", "#9a3412"
-    elif status == "missing":
-        label, color = "缺失", "#991b1b"
-    elif status == "substituted":
-        label, color = "替代估算", "#5b21b6"
-    else:
-        label, color = "正常", "#166534"
-    return f'<span style="font-size:10px;color:{color};white-space:nowrap;">{label}</span>'
+    meta = _status_meta(status)
+    return (
+        f'<span style="font-size:10px;color:{meta["color"]};white-space:nowrap;">'
+        f"{meta['pill']}</span>"
+    )
 
 
 def _section(title: str, body: str) -> str:
@@ -633,16 +640,7 @@ def build_fgi_html(
     trend = fgi_trend(fgi_raw, prev_scores) or "—"
     pos, extreme_note = fgi_percentile_result or ("暂无历史参考", "")
 
-    issues = []
-    for name, r in (indicator_results or {}).items():
-        st = r.get("status") if isinstance(r, dict) else None
-        label = INDICATOR_NAMES.get(name, name)
-        if st == "degraded":
-            issues.append(f"{label} 前向填充")
-        elif st == "missing":
-            issues.append(f"{label} 缺失")
-        elif st == "substituted":
-            issues.append(f"{label} 替代估算")
+    issues = _collect_issues(indicator_results)
 
     health_color = "#22c55e" if health >= HEALTHY_THRESHOLD else "#f59e0b"
     health_text = f"{health:.0f} / 100"
@@ -776,7 +774,7 @@ def build_fgi_html(
         score = dimension_scores.get(dim) if dimension_scores else None
         score_text = f"{score:.1f}" if score is not None else "—"
         color = _HTML_DIM_COLORS.get(dim, "#64748b")
-        width = _clamp(score)
+        width = _clamp(score) if score is not None else 0.0
         dim_parts.append(
             '<div style="margin-bottom:8px;">'
             '<table width="100%" cellspacing="0" cellpadding="0" style="width:100%;font-size:12px;"><tr>'
@@ -794,17 +792,18 @@ def build_fgi_html(
     cell = "padding:6px 4px;"
     ind_rows = [
         '<table width="100%" cellspacing="0" cellpadding="0" '
-        'style="width:100%;border-collapse:collapse;font-size:12px;color:#1e293b;">'
+        'style="width:100%;border-collapse:collapse;font-size:11px;color:#1e293b;table-layout:fixed;">'
         '<tr style="color:#64748b;font-size:10px;text-align:left;">'
-        '<th style="padding:5px 4px;border-bottom:1px solid #e2e8f0;">指标</th>'
-        '<th align="center" style="padding:5px 4px;border-bottom:1px solid #e2e8f0;">得分</th>'
-        '<th align="center" style="padding:5px 4px;border-bottom:1px solid #e2e8f0;">状态</th></tr>'
+        '<th style="padding:5px 3px;border-bottom:1px solid #e2e8f0;">指标</th>'
+        '<th align="center" style="padding:5px 3px;border-bottom:1px solid #e2e8f0;width:34px;">得分</th>'
+        '<th align="center" style="padding:5px 3px;border-bottom:1px solid #e2e8f0;width:64px;">数据日期</th>'
+        '<th align="center" style="padding:5px 3px;border-bottom:1px solid #e2e8f0;width:46px;">状态</th></tr>'
     ]
     for dim in DIMENSION_INDICATORS:
         tint = _HTML_DIM_TINTS.get(dim, "#f8fafc")
         accent = _HTML_DIM_COLORS.get(dim, "#475569")
         ind_rows.append(
-            f'<tr><td colspan="3" style="padding:6px 6px;background:{tint};color:{accent};'
+            f'<tr><td colspan="4" style="padding:6px 6px;background:{tint};color:{accent};'
             f'font-size:11px;font-weight:700;">{_h(DIMENSION_NAMES[dim])}</td></tr>'
         )
         for name in DIMENSION_INDICATORS[dim]:
@@ -819,18 +818,10 @@ def build_fgi_html(
             src_date = r.get("source_date") or date_str
             ind_rows.append(
                 '<tr style="border-top:1px solid #f1f5f9;">'
-                f'<td style="{cell}">{_h(INDICATOR_NAMES[name])} '
-                f'<span style="color:#94a3b8;font-size:10px;">{_h(name)}</span></td>'
+                f'<td style="{cell}overflow-wrap:anywhere;">{_h(INDICATOR_NAMES[name])}</td>'
                 f'<td align="center" style="{cell}font-weight:700;">{score_html}</td>'
-                f'<td align="center" style="{cell}">{_status_pill(status)}'
-                + (
-                    f'<div style="font-size:9px;color:#94a3b8;">源至 {_h(src_date)}</div>'
-                    if src_date
-                    and src_date != date_str
-                    and status in ("degraded", "forward_fill", "substituted")
-                    else ""
-                )
-                + "</td></tr>"
+                f'<td align="center" style="padding:6px 2px;font-size:9px;color:#64748b;white-space:nowrap;">{_h(src_date)}</td>'
+                f'<td align="center" style="{cell}">{_status_pill(status)}</td></tr>'
             )
     ind_rows.append("</table>")
     out.append(_section("🔍 各维度指标明细", "".join(ind_rows)))
@@ -885,18 +876,11 @@ def build_fgi_html(
         mv_rows: list[str] = []
         for _diff, code, label, delta, yesterday, today in movers:
             arrow = "🔼" if delta > 0 else "🔽"
-            defn = _CHANGE_DEFS.get(label, "")
             mv_rows.append(
                 '<tr style="border-top:1px solid #f1f5f9;">'
                 f'<td style="padding:7px 6px;font-size:12px;color:#1e293b;">'
                 f"{_h(label)} "
-                f'<span style="color:#94a3b8;font-size:10px;">{_h(code)}</span>'
-                + (
-                    f'<div style="margin-top:2px;font-size:10px;color:#94a3b8;line-height:1.45;">{_h(defn)}</div>'
-                    if defn
-                    else ""
-                )
-                + "</td>"
+                f'<span style="color:#94a3b8;font-size:10px;">{_h(code)}</span>' + "</td>"
                 f'<td align="center" style="padding:7px 4px;'
                 f'font-size:12px;font-weight:700;white-space:nowrap;">{arrow} {delta:+.0f}</td>'
                 f'<td align="right" style="padding:7px 4px;'

@@ -143,6 +143,7 @@ class TestBuildFgiHtml:
         assert "动量" in out and "波动率" in out
         assert "散户意愿" in out and "M2" in out
         assert "前向填充" in out and "缺失" in out and "替代估算" in out
+        assert "2026-12-16" in out  # 数据日期列必须显示真实源日期
         assert "⚡ 极端信号" in out and "极度贪婪 ≥85" in out and "极度恐惧 ≤15" in out
         assert "📈 最大变动" in out and "散户意愿" in out
         assert "📝 当日总结" in out
@@ -178,6 +179,25 @@ class TestBuildFgiHtml:
         assert "情绪-估值决策矩阵" not in out
         assert "权重 20%" in out
         assert "数据质量异常" in out
+
+    def test_forward_fill_and_error_are_not_shown_as_normal(self):
+        from fgi.output.renderer import build_fgi_html
+
+        ind, dims, _, _, _ = self._data()
+        ind["M3"] = {"score": 40.0, "status": "forward_fill", "source_date": "2026-12-16"}
+        ind["M4"] = {"score": None, "status": "error", "source_date": None}
+        out = build_fgi_html(54.5, dims, ind, 70.0, "2026-12-18")
+        assert "前向填充" in out
+        assert "取数错误" in out
+        assert "前向填充 缺失" not in out
+
+    def test_unknown_status_is_not_shown_as_normal(self):
+        from fgi.output.renderer import build_fgi_html
+
+        ind, dims, _, _, _ = self._data()
+        ind["M4"] = {"score": 50.0, "status": "weird", "source_date": "2026-12-18"}
+        out = build_fgi_html(54.5, dims, ind, 70.0, "2026-12-18")
+        assert "状态未知" in out
 
     def test_full_payload_fits_pushplus_limit(self):
         from fgi.output.renderer import build_fgi_html
