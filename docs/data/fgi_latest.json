@@ -1,39 +1,39 @@
 {
-  "date": "2026-12-18",
-  "fgi_final": 54.53,
-  "fgi_raw": 54.53,
-  "health_score": 96.7,
-  "zone": "中性",
-  "trend": "↑",
-  "delta": 4.7,
-  "prev_fgi": 49.83,
-  "percentile": 50.1,
-  "percentile_label": "位于历史中部（50%分位）",
+  "date": "2026-12-21",
+  "fgi_final": 61.26,
+  "fgi_raw": 61.26,
+  "health_score": 83.3,
+  "zone": "贪婪",
+  "trend": "→",
+  "delta": null,
+  "prev_fgi": null,
+  "percentile": 74.7,
+  "percentile_label": "位于历史中上区域（75%分位）",
   "extreme_note": "",
   "scores": {
-    "M1": 44.3,
-    "M2": 25.7,
-    "M3": 34.1,
-    "M4": 31.6,
-    "S2": 6.7,
-    "S3": 53.5,
-    "V1": 44.5,
-    "V2": 78.8,
-    "V4": 99.8,
+    "M1": 85.1,
+    "M2": 95.1,
+    "M3": 37.2,
+    "M4": 50.8,
+    "S2": 8.7,
+    "S3": 57.7,
+    "V1": 43.7,
+    "V2": 74.6,
+    "V4": null,
     "F1": null,
     "F2": 66.6,
-    "F3": 56.9
+    "F3": 58.1
   },
   "dimensions": {
-    "momentum": 33.9,
-    "sentiment": 30.1,
-    "valuation": 61.6,
-    "volatility": 99.8,
-    "funding": 61.8
+    "momentum": 67.1,
+    "sentiment": 33.2,
+    "valuation": 59.1,
+    "volatility": null,
+    "funding": 62.4
   },
   "statuses": {
-    "F1": "forward_fill",
-    "F2": "normal",
+    "F1": "degraded",
+    "F2": "degraded",
     "F3": "normal",
     "M1": "normal",
     "M2": "normal",
@@ -43,14 +43,14 @@
     "S3": "normal",
     "V1": "normal",
     "V2": "normal",
-    "V4": "normal"
+    "V4": "forward_fill"
   },
   "decision_matrix": {
-    "fgi": 54.53036044032431,
+    "fgi": 61.26274398385828,
     "sentiment_tier": "中性",
-    "pe_pct": 0.7008928571428571,
-    "pb_pct": 0.820577164366374,
-    "valuation_pct": 0.7607350107546156,
+    "pe_pct": 0.6941964285714286,
+    "pb_pct": 0.8203517587939698,
+    "valuation_pct": 0.7572740936826992,
     "valuation_tier": "高估",
     "quadrant": "谨慎",
     "advice": "估值偏高，建议谨慎"
@@ -58,72 +58,77 @@
   "extreme_signals": {
     "high": [
       [
-        "V4",
-        "期权隐含波动率",
-        99.8
+        "M1",
+        "涨停板家数",
+        85.1
+      ],
+      [
+        "M2",
+        "散户意愿",
+        95.1
       ]
     ],
     "low": [
       [
         "S2",
         "股吧热度",
-        6.7
+        8.7
       ]
     ]
   },
   "zone_context": {
-    "zone": "中性",
-    "n": 1561,
-    "total": 2674,
-    "pct": 58.4,
+    "zone": "贪婪",
+    "n": 776,
+    "total": 2675,
+    "pct": 29.0,
     "horizons": {
       "5": {
-        "mean": 0.0009475220742952858,
-        "win_rate": 0.5272261370916079
+        "mean": -0.000906882907073227,
+        "win_rate": 0.5025773195876289
       },
       "20": {
-        "mean": 0.0035378263560625267,
-        "win_rate": 0.5270967741935484
+        "mean": -0.0031861892262764805,
+        "win_rate": 0.4780361757105943
       },
       "60": {
-        "mean": 0.010543260106230651,
-        "win_rate": 0.557161629434954
+        "mean": -0.006822702878565981,
+        "win_rate": 0.4361979166666667
       }
     }
   },
   "anchor": {
-    "closest_date": "2023-04-24",
-    "closest_fgi": 54.5,
-    "delta": 7.6,
-    "forward_20d_return": -2.3,
+    "closest_date": "2018-08-09",
+    "closest_fgi": 61.3,
+    "delta": 32.9,
+    "forward_20d_return": -3.7,
     "detail_table": [
       {
-        "date": "2023-04-24",
-        "fgi": 54.5,
-        "forward_20": -2.3
+        "date": "2018-08-09",
+        "fgi": 61.3,
+        "forward_20": -3.7
       },
       {
-        "date": "2023-08-04",
-        "fgi": 54.5,
-        "forward_20": -4.7
+        "date": "2021-11-11",
+        "fgi": 61.2,
+        "forward_20": 4.0
       },
       {
-        "date": "2022-01-13",
-        "fgi": 54.5,
-        "forward_20": -2.5
+        "date": "2024-10-22",
+        "fgi": 61.2,
+        "forward_20": 1.8
       },
       {
-        "date": "2021-03-04",
-        "fgi": 54.5,
-        "forward_20": -1.1
+        "date": "2017-06-08",
+        "fgi": 61.3,
+        "forward_20": 2.0
       },
       {
-        "date": "2016-11-02",
-        "fgi": 54.5,
-        "forward_20": 4.7
+        "date": "2023-11-09",
+        "fgi": 61.3,
+        "forward_20": -2.9
       }
     ]
   },
-  "generated_at": "2026-12-19T14:51:55",
+  "generated_at": "2026-12-21T19:47:32",
   "app_version": "3.9.0"
 }
