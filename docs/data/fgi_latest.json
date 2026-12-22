@@ -1,38 +1,38 @@
 {
-  "date": "2026-12-21",
-  "fgi_final": 61.26,
-  "fgi_raw": 61.26,
+  "date": "2026-12-22",
+  "fgi_final": 50.82,
+  "fgi_raw": 50.82,
   "health_score": 83.3,
-  "zone": "贪婪",
-  "trend": "→",
-  "delta": null,
-  "prev_fgi": null,
-  "percentile": 74.7,
-  "percentile_label": "位于历史中上区域（75%分位）",
+  "zone": "中性",
+  "trend": "↓",
+  "delta": -8.52,
+  "prev_fgi": 59.33,
+  "percentile": 37.5,
+  "percentile_label": "位于历史中下区域（38%分位）",
   "extreme_note": "",
   "scores": {
-    "M1": 85.1,
-    "M2": 95.1,
-    "M3": 37.2,
-    "M4": 50.8,
-    "S2": 8.7,
-    "S3": 57.7,
-    "V1": 43.7,
-    "V2": 74.6,
+    "M1": 13.3,
+    "M2": 12.5,
+    "M3": 32.0,
+    "M4": 40.7,
+    "S2": 6.3,
+    "S3": 78.6,
+    "V1": 43.8,
+    "V2": 75.0,
     "V4": null,
     "F1": null,
     "F2": 66.6,
-    "F3": 58.1
+    "F3": 18.0
   },
   "dimensions": {
-    "momentum": 67.1,
-    "sentiment": 33.2,
-    "valuation": 59.1,
+    "momentum": 24.6,
+    "sentiment": 42.5,
+    "valuation": 59.4,
     "volatility": null,
-    "funding": 62.4
+    "funding": 42.3
   },
   "statuses": {
-    "F1": "degraded",
+    "F1": "forward_fill",
     "F2": "degraded",
     "F3": "normal",
     "M1": "normal",
@@ -43,92 +43,91 @@
     "S3": "normal",
     "V1": "normal",
     "V2": "normal",
-    "V4": "forward_fill"
+    "V4": "degraded"
   },
   "decision_matrix": {
-    "fgi": 61.26274398385828,
+    "fgi": 50.81740087766771,
     "sentiment_tier": "中性",
     "pe_pct": 0.6941964285714286,
-    "pb_pct": 0.8203517587939698,
-    "valuation_pct": 0.7572740936826992,
+    "pb_pct": 0.820125786163522,
+    "valuation_pct": 0.7571611073674753,
     "valuation_tier": "高估",
     "quadrant": "谨慎",
     "advice": "估值偏高，建议谨慎"
   },
   "extreme_signals": {
-    "high": [
+    "high": [],
+    "low": [
       [
         "M1",
         "涨停板家数",
-        85.1
+        13.3
       ],
       [
         "M2",
         "散户意愿",
-        95.1
-      ]
-    ],
-    "low": [
+        12.5
+      ],
       [
         "S2",
         "股吧热度",
-        8.7
+        6.3
       ]
     ]
   },
   "zone_context": {
-    "zone": "贪婪",
-    "n": 776,
-    "total": 2675,
-    "pct": 29.0,
+    "zone": "中性",
+    "n": 1563,
+    "total": 2676,
+    "pct": 58.4,
     "horizons": {
       "5": {
-        "mean": -0.000906882907073227,
-        "win_rate": 0.5025773195876289
+        "mean": 0.0009405214185579979,
+        "win_rate": 0.5265515035188739
       },
       "20": {
-        "mean": -0.0031861892262764805,
-        "win_rate": 0.4780361757105943
+        "mean": 0.0035454826321868436,
+        "win_rate": 0.5274016763378465
       },
       "60": {
-        "mean": -0.006822702878565981,
-        "win_rate": 0.4361979166666667
+        "mean": 0.010543260106230651,
+        "win_rate": 0.557161629434954
       }
     }
   },
   "anchor": {
-    "closest_date": "2018-08-09",
-    "closest_fgi": 61.3,
-    "delta": 32.9,
-    "forward_20d_return": -3.7,
+    "closest_date": "2025-06-13",
+    "closest_fgi": 50.8,
+    "delta": -6.1,
+    "forward_20d_return": 3.9,
     "detail_table": [
       {
-        "date": "2018-08-09",
-        "fgi": 61.3,
-        "forward_20": -3.7
+        "date": "2025-06-13",
+        "fgi": 50.8,
+        "forward_20": 3.9
       },
       {
-        "date": "2021-11-11",
-        "fgi": 61.2,
-        "forward_20": 4.0
+        "date": "2024-12-25",
+        "fgi": 50.8,
+        "forward_20": -4.8
       },
       {
-        "date": "2024-10-22",
-        "fgi": 61.2,
-        "forward_20": 1.8
+        "date": "2020-05-11",
+        "fgi": 50.8,
+        "forward_20": 1.5
       },
       {
-        "date": "2017-06-08",
-        "fgi": 61.3,
-        "forward_20": 2.0
+        "date": "2017-10-31",
+        "fgi": 50.8,
+        "forward_20": -1.8
       },
       {
-        "date": "2023-11-09",
-        "fgi": 61.3,
-        "forward_20": -2.9
+        "date": "2022-12-15",
+        "fgi": 50.8,
+        "forward_20": 0.8
       }
     ]
   },
-  "generated_at": "2026-12-21T19:47:32",
+  "generated_at": "2026-12-22T17:35:17",
   "app_version": "3.9.0"
 }
