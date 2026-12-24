@@ -18733,9 +18733,16 @@
   },
   {
     "date": "2026-12-23",
-    "FGI_final": 46.75,
-    "FGI_raw": 46.75,
-    "health_score": 80.0,
+    "FGI_final": 41.22,
+    "FGI_raw": 41.22,
+    "health_score": 86.7,
     "close": 3578.63
+  },
+  {
+    "date": "2026-12-24",
+    "FGI_final": 55.27,
+    "FGI_raw": 55.27,
+    "health_score": 83.3,
+    "close": 3583.72
   }
 ]
