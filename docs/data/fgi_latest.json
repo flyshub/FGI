@@ -1,38 +1,38 @@
 {
-  "date": "2026-12-24",
-  "fgi_final": 55.27,
-  "fgi_raw": 55.27,
-  "health_score": 83.3,
+  "date": "2026-12-25",
+  "fgi_final": 48.98,
+  "fgi_raw": 48.98,
+  "health_score": 86.7,
   "zone": "中性",
-  "trend": "↑",
-  "delta": 14.04,
-  "prev_fgi": 41.22,
-  "percentile": 52.8,
-  "percentile_label": "位于历史中部（53%分位）",
+  "trend": "↓",
+  "delta": -6.29,
+  "prev_fgi": 55.27,
+  "percentile": 31.8,
+  "percentile_label": "位于历史中下区域（32%分位）",
   "extreme_note": "",
   "scores": {
-    "M1": 63.5,
-    "M2": 59.7,
-    "M3": 29.2,
-    "M4": 16.4,
-    "S2": 5.6,
-    "S3": 22.6,
-    "V1": 43.9,
-    "V2": 88.9,
-    "V4": null,
+    "M1": 6.0,
+    "M2": 6.4,
+    "M3": 24.0,
+    "M4": 30.3,
+    "S2": 3.6,
+    "S3": 59.0,
+    "V1": 44.9,
+    "V2": 88.7,
+    "V4": 100.0,
     "F1": null,
     "F2": 66.6,
-    "F3": 58.4
+    "F3": 16.3
   },
   "dimensions": {
-    "momentum": 42.2,
-    "sentiment": 14.1,
-    "valuation": 66.4,
-    "volatility": null,
-    "funding": 62.5
+    "momentum": 16.7,
+    "sentiment": 31.3,
+    "valuation": 66.8,
+    "volatility": 100.0,
+    "funding": 41.4
   },
   "statuses": {
-    "F1": "forward_fill",
+    "F1": "degraded",
     "F2": "degraded",
     "F3": "normal",
     "M1": "normal",
@@ -43,14 +43,14 @@
     "S3": "normal",
     "V1": "normal",
     "V2": "normal",
-    "V4": "degraded"
+    "V4": "normal"
   },
   "decision_matrix": {
-    "fgi": 55.26782736054025,
+    "fgi": 48.977905673731,
     "sentiment_tier": "中性",
     "pe_pct": 0.6919642857142857,
-    "pb_pct": 0.819672131147541,
-    "valuation_pct": 0.7558182084309133,
+    "pb_pct": 0.8194444444444444,
+    "valuation_pct": 0.7557043650793651,
     "valuation_tier": "高估",
     "quadrant": "谨慎",
     "advice": "估值偏高，建议谨慎"
@@ -60,38 +60,53 @@
       [
         "V2",
         "ΔERP Z-score",
-        88.9
+        88.7
+      ],
+      [
+        "V4",
+        "期权隐含波动率",
+        100.0
       ]
     ],
     "low": [
       [
+        "M1",
+        "涨停板家数",
+        6.0
+      ],
+      [
+        "M2",
+        "散户意愿",
+        6.4
+      ],
+      [
         "S2",
         "股吧热度",
-        5.6
+        3.6
       ]
     ]
   },
   "zone_context": {
     "zone": "中性",
-    "n": 1565,
-    "total": 2678,
-    "pct": 58.4,
+    "n": 1566,
+    "total": 2679,
+    "pct": 58.5,
     "horizons": {
       "5": {
-        "mean": 0.0009259327713223081,
-        "win_rate": 0.5258785942492012
+        "mean": 0.0009144038857513854,
+        "win_rate": 0.5255427841634738
       },
       "20": {
         "mean": 0.003562997591375912,
         "win_rate": 0.5277061855670103
       },
       "60": {
-        "mean": 0.010408605008763961,
-        "win_rate": 0.5564304461942258
+        "mean": 0.010346021379518969,
+        "win_rate": 0.5560655737704918
       }
     }
   },
   "anchor": null,
-  "generated_at": "2026-12-24T17:14:52",
+  "generated_at": "2026-12-25T17:14:55",
   "app_version": "3.9.0"
 }
