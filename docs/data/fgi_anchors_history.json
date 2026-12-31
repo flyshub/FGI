@@ -8438,5 +8438,13 @@
     "anchor_fgi": 65.6,
     "anchor_delta": 4.0,
     "forward_20": -0.8
+  },
+  {
+    "date": "2026-12-31",
+    "fgi": 63.6,
+    "anchor_date": "2024-12-24",
+    "anchor_fgi": 63.6,
+    "anchor_delta": 17.2,
+    "forward_20": -5.3
   }
 ]

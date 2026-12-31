@@ -1,38 +1,38 @@
 {
-  "date": "2026-12-30",
-  "fgi_final": 56.75,
-  "fgi_raw": 56.75,
-  "health_score": 90.0,
-  "zone": "中性",
+  "date": "2026-12-31",
+  "fgi_final": 63.6,
+  "fgi_raw": 63.6,
+  "health_score": 86.7,
+  "zone": "贪婪",
   "trend": "↑",
-  "delta": 4.55,
-  "prev_fgi": 52.2,
-  "percentile": 58.8,
-  "percentile_label": "位于历史中部（59%分位）",
+  "delta": 6.85,
+  "prev_fgi": 56.75,
+  "percentile": 80.7,
+  "percentile_label": "高于历史上 81% 的日子（偏高）",
   "extreme_note": "",
   "scores": {
-    "M1": 31.1,
-    "M2": 20.0,
-    "M3": 36.0,
-    "M4": 23.3,
-    "S2": 3.6,
-    "S3": 64.9,
-    "V1": 53.0,
-    "V2": 97.0,
+    "M1": 77.5,
+    "M2": 96.3,
+    "M3": 44.6,
+    "M4": 34.4,
+    "S2": 5.2,
+    "S3": 44.2,
+    "V1": 56.2,
+    "V2": 95.5,
     "V4": null,
     "F1": null,
     "F2": 65.0,
-    "F3": 79.3
+    "F3": 84.4
   },
   "dimensions": {
-    "momentum": 27.6,
-    "sentiment": 34.2,
-    "valuation": 75.0,
+    "momentum": 63.2,
+    "sentiment": 24.7,
+    "valuation": 75.8,
     "volatility": null,
-    "funding": 72.2
+    "funding": 74.7
   },
   "statuses": {
-    "F1": "forward_fill",
+    "F1": "degraded",
     "F2": "normal",
     "F3": "normal",
     "M1": "normal",
@@ -46,11 +46,11 @@
     "V4": "degraded"
   },
   "decision_matrix": {
-    "fgi": 56.74720857075395,
+    "fgi": 63.59656952752716,
     "sentiment_tier": "中性",
-    "pe_pct": 0.7209821428571429,
-    "pb_pct": 0.8187579214195184,
-    "valuation_pct": 0.7698700321383307,
+    "pe_pct": 0.7332589285714286,
+    "pb_pct": 0.8185279187817259,
+    "valuation_pct": 0.7758934236765773,
     "valuation_tier": "高估",
     "quadrant": "谨慎",
     "advice": "估值偏高，建议谨慎"
@@ -58,72 +58,77 @@
   "extreme_signals": {
     "high": [
       [
+        "M2",
+        "散户意愿",
+        96.3
+      ],
+      [
         "V2",
         "ΔERP Z-score",
-        97.0
+        95.5
       ]
     ],
     "low": [
       [
         "S2",
         "股吧热度",
-        3.6
+        5.2
       ]
     ]
   },
   "zone_context": {
-    "zone": "中性",
-    "n": 1569,
-    "total": 2682,
-    "pct": 58.5,
+    "zone": "贪婪",
+    "n": 776,
+    "total": 2683,
+    "pct": 28.9,
     "horizons": {
       "5": {
-        "mean": 0.000893946924169885,
-        "win_rate": 0.5251752708731676
+        "mean": -0.000906882907073227,
+        "win_rate": 0.5025773195876289
       },
       "20": {
-        "mean": 0.0035276610746831504,
-        "win_rate": 0.527027027027027
+        "mean": -0.003237768701855387,
+        "win_rate": 0.47680412371134023
       },
       "60": {
-        "mean": 0.010242578886974595,
-        "win_rate": 0.5553372626064178
+        "mean": -0.006928019824819731,
+        "win_rate": 0.435630689206762
       }
     }
   },
   "anchor": {
-    "closest_date": "2023-09-22",
-    "closest_fgi": 56.7,
-    "delta": 21.8,
-    "forward_20d_return": -3.5,
+    "closest_date": "2024-12-24",
+    "closest_fgi": 63.6,
+    "delta": 17.2,
+    "forward_20d_return": -5.3,
     "detail_table": [
       {
-        "date": "2023-09-22",
-        "fgi": 56.7,
-        "forward_20": -3.5
+        "date": "2024-12-24",
+        "fgi": 63.6,
+        "forward_20": -5.3
       },
       {
-        "date": "2025-03-04",
-        "fgi": 56.7,
-        "forward_20": 0.7
-      },
-      {
-        "date": "2016-07-27",
-        "fgi": 56.7,
+        "date": "2017-08-08",
+        "fgi": 63.6,
         "forward_20": 3.1
       },
       {
-        "date": "2020-06-23",
-        "fgi": 56.7,
-        "forward_20": 11.9
+        "date": "2026-06-24",
+        "fgi": 63.6,
+        "forward_20": -5.9
       },
       {
-        "date": "2025-06-03",
-        "fgi": 56.7,
-        "forward_20": 2.8
+        "date": "2021-08-12",
+        "fgi": 63.6,
+        "forward_20": 4.8
+      },
+      {
+        "date": "2023-10-25",
+        "fgi": 63.6,
+        "forward_20": 2.3
       }
     ]
   },
-  "generated_at": "2026-12-30T23:07:43",
+  "generated_at": "2026-12-31T17:50:06",
   "app_version": "3.9.0"
 }
