@@ -13,6 +13,13 @@ on:
         description: 'Date to run (YYYY-MM-DD)'
         required: false
 
+# 两个 cron 都会被 GitHub 延迟数小时，延迟到一起时会同时拿到 runner 并发跑，
+# 后到的那趟在 push 时撞上前一趟的提交（非 fast-forward）而失败（2026-12-30 实际发生）。
+# 串行化后，后到的 run 在「Check whether to run」里看到当天已算过就整趟跳过。
+concurrency:
+  group: daily-update
+  cancel-in-progress: false
+
 jobs:
   update:
     runs-on: ubuntu-latest
@@ -70,12 +77,13 @@ jobs:
 
       # 决定这一趟要不要真的算：
       #   1. 周末直接跳过（精确交易日判断由 daily_run 内部完成）
-      #   2. 兜底 cron 只在当天还没有分数时执行，避免重复推送与重复提交
+      #   2. 定时跑（两个 cron 都算）在当天已经有分数时整趟跳过，避免重复计算与重复推送；
+      #      手动 dispatch 不受此限，便于修完数据源后强制重算。
       - name: Check whether to run
         id: check
         env:
           TARGET_DATE: ${{ steps.date.outputs.target_date }}
-          EVENT_SCHEDULE: ${{ github.event.schedule }}
+          EVENT_NAME: ${{ github.event_name }}
         run: |
           set -euo pipefail
           DAY=$(date -d "$TARGET_DATE" +%u 2>/dev/null || date -j -u -f "%Y-%m-%d" "$TARGET_DATE" +%u 2>/dev/null)
@@ -86,9 +94,9 @@ jobs:
             SKIP=true
           fi
 
-          if [ "$SKIP" = "false" ] && [ "$EVENT_SCHEDULE" = "30 13 * * 1-5" ]; then
+          if [ "$SKIP" = "false" ] && [ "$EVENT_NAME" = "schedule" ]; then
             if python -m fgi.output.check_ran; then
-              echo "Fallback run: $TARGET_DATE already computed — skipping."
+              echo "Schedule run: $TARGET_DATE already computed — skipping."
               SKIP=true
             fi
           fi
