@@ -180,20 +180,23 @@ def send_fgi_report(
         stale_note = f"数据日期 {date_str}，不是今天（{today}）。行情源尚未更新或当日未生成。"
 
     # Pure rendering
-    content = build_fgi_html(
-        fgi_raw,
-        dimension_scores,
-        indicator_results,
-        health,
-        date_str,
-        prev_scores=prev_scores,
-        fgi_percentile_result=fgi_percentile_result,
-        movers=movers,
-        decision_matrix=decision_matrix,
-        signal_card=signal_card,
-        stale_note=stale_note,
-        footer_ts=f"{date_str} {ts}",
-    )
+    def render_html(card: str, mv: list | None) -> str:
+        return build_fgi_html(
+            fgi_raw,
+            dimension_scores,
+            indicator_results,
+            health,
+            date_str,
+            prev_scores=prev_scores,
+            fgi_percentile_result=fgi_percentile_result,
+            movers=mv,
+            decision_matrix=decision_matrix,
+            signal_card=card,
+            stale_note=stale_note,
+            footer_ts=f"{date_str} {ts}",
+        )
+
+    content = render_html(signal_card, movers)
 
     title = f"📊 A股恐贪指数 · {date_str} {ts}"
 
@@ -213,19 +216,38 @@ def send_fgi_report(
         prefix = f"> ⚠️ {stale_note}\n\n" if stale_note else ""
         return f"{prefix}{body}\n\n生成时间：{date_str} {ts}"
 
-    # HTTP transport: oversized HTML degrades to Markdown instead of a hard failure.
-    if len(content) > PUSHPLUS_MAX_CONTENT:
-        logger.warning(
-            "PushPlus HTML report too long (%d > %d); falling back to Markdown",
-            len(content),
-            PUSHPLUS_MAX_CONTENT,
-        )
+    # HTTP transport: an oversized report drops optional blocks one step at a time
+    # (largest first) so it stays HTML; Markdown is only the last resort.
+    if len(content) <= PUSHPLUS_MAX_CONTENT:
+        if _broadcast(title, content):
+            return True
+        logger.warning("PushPlus HTML push failed; retrying with Markdown fallback")
         return _broadcast(title, markdown_fallback(), template="markdown")
 
-    if _broadcast(title, content):
-        return True
+    for label, card, mv in (
+        ("the signal reference card", "", movers),
+        ("the signal card and the movers table", "", []),
+    ):
+        body = render_html(card, mv)
+        if len(body) > PUSHPLUS_MAX_CONTENT:
+            continue
+        logger.warning(
+            "PushPlus HTML report too long (%d > %d); sending without %s",
+            len(content),
+            PUSHPLUS_MAX_CONTENT,
+            label,
+        )
+        if _broadcast(title, body):
+            return True
+        logger.warning("PushPlus HTML push failed; retrying with Markdown fallback")
+        return _broadcast(title, markdown_fallback(), template="markdown")
 
-    logger.warning("PushPlus HTML push failed; retrying with Markdown fallback")
+    logger.warning(
+        "PushPlus HTML report too long (%d > %d) even without optional blocks; "
+        "falling back to Markdown",
+        len(content),
+        PUSHPLUS_MAX_CONTENT,
+    )
     return _broadcast(title, markdown_fallback(), template="markdown")
 
 

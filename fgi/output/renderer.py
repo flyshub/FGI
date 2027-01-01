@@ -559,7 +559,7 @@ def _signal_card_html(markdown_text: str) -> str:
             return
         th = "".join(
             f'<th style="padding:5px 8px;border:1px solid #e2e8f0;background:#f8fafc;'
-            f'color:#64748b;font-size:11px;font-weight:600;text-align:left;">{inline(c)}</th>'
+            f'color:#64748b;font-weight:600;text-align:left;">{inline(c)}</th>'
             for c in table_cells(rows[0])
         )
         body_rows = []
@@ -567,13 +567,12 @@ def _signal_card_html(markdown_text: str) -> str:
             if re.fullmatch(r"\|?[\s:|-]+\|?", r):
                 continue
             tds = "".join(
-                f'<td style="padding:5px 8px;border:1px solid #e2e8f0;color:#334155;'
-                f'font-size:11px;">{inline(c)}</td>'
+                f'<td style="padding:5px 8px;border:1px solid #e2e8f0;">{inline(c)}</td>'
                 for c in table_cells(r)
             )
             body_rows.append(f"<tr>{tds}</tr>")
         parts.append(
-            '<table width="100%" cellspacing="0" cellpadding="0" '
+            '<table cellpadding="0" '
             'style="width:100%;border-collapse:collapse;margin:6px 0;">'
             f"<tr>{th}</tr>" + "".join(body_rows) + "</table>"
         )
@@ -606,14 +605,11 @@ def _signal_card_html(markdown_text: str) -> str:
                 f"{inline(line)}</div>"
             )
         else:
-            parts.append(
-                f'<div style="margin:4px 0;color:#334155;font-size:11px;line-height:1.55;">'
-                f"{inline(line)}</div>"
-            )
+            parts.append(f'<div style="margin:4px 0;line-height:1.55;">{inline(line)}</div>')
     flush_table()
     return (
         '<div style="margin-top:12px;padding:14px;border-radius:14px;background:#f8fafc;'
-        'border:1px solid #e2e8f0;">' + "".join(parts) + "</div>"
+        'border:1px solid #e2e8f0;color:#334155;font-size:11px;">' + "".join(parts) + "</div>"
     )
 
 
@@ -678,7 +674,7 @@ def build_fgi_html(
         f'background:{level_color};"></div></div>'
         '<div style="margin-top:4px;display:flex;justify-content:space-between;font-size:10px;color:#8ea0ba;">'
         "<span>0 极度恐惧</span><span>50 中性</span><span>100 极度贪婪</span></div>"
-        '<table width="100%" cellspacing="0" cellpadding="0" '
+        '<table cellpadding="0" '
         'style="width:100%;margin-top:14px;border-collapse:separate;border-spacing:0 8px;">'
         '<tr><td width="50%" style="padding-right:4px;vertical-align:top;">'
         '<div style="padding:9px 10px;border-radius:10px;background:rgba(255,255,255,0.08);">'
@@ -723,7 +719,7 @@ def build_fgi_html(
         vals_display = ["低估<br>&lt;25%", "合理<br>25-75%", "高估<br>&gt;75%"]
         th_style = "padding:6px 4px;border:1px solid #e2e8f0;background:#f8fafc;"
         matrix = [
-            '<table width="100%" cellspacing="0" cellpadding="0" '
+            '<table cellpadding="0" '
             'style="width:100%;border-collapse:collapse;font-size:10px;margin:0;'
             'text-align:center;color:#64748b;">'
             f'<tr><th style="{th_style}">情绪＼估值<sup>沪深300</sup></th>'
@@ -742,9 +738,10 @@ def build_fgi_html(
                 weight = "700" if hl else "400"
                 cells.append(
                     f'<td style="padding:8px 3px;border:{border};background:{bg};'
-                    f'color:{color};font-weight:{weight};font-size:11px;">{q}</td>'
+                    + (f"color:{color};font-weight:{weight};" if hl else "")
+                    + f'font-size:11px;">{q}</td>'
                 )
-            matrix.append("<tr>" + "".join(cells) + "</tr>")
+            matrix.append('<tr style="color:#475569;">' + "".join(cells) + "</tr>")
         matrix.append("</table>")
         matrix.append(
             '<div style="margin-top:10px;padding:10px 12px;border-radius:10px;background:#f8fafc;'
@@ -770,7 +767,7 @@ def build_fgi_html(
         width = _clamp(score) if score is not None else 0.0
         dim_parts.append(
             '<div style="margin-bottom:8px;">'
-            '<table width="100%" cellspacing="0" cellpadding="0" style="width:100%;font-size:12px;"><tr>'
+            '<table cellpadding="0" style="width:100%;font-size:12px;"><tr>'
             f'<td style="color:#334155;font-weight:600;">{_h(DIMENSION_NAMES[dim])}</td>'
             f'<td align="right" style="font-weight:700;">{score_text}'
             '<span style="font-size:10px;font-weight:400;color:#94a3b8;"> · 权重 20%</span></td>'
@@ -784,7 +781,7 @@ def build_fgi_html(
     # Indicators
     cell = "padding:6px 4px;"
     ind_rows = [
-        '<table width="100%" cellspacing="0" cellpadding="0" '
+        '<table cellpadding="4" '
         'style="width:100%;border-collapse:collapse;font-size:11px;color:#1e293b;table-layout:fixed;">'
         '<tr style="color:#64748b;font-size:10px;text-align:left;">'
         '<th style="padding:5px 3px;border-bottom:1px solid #e2e8f0;">指标</th>'
@@ -797,7 +794,7 @@ def build_fgi_html(
         accent = _HTML_DIM_COLORS.get(dim, "#475569")
         ind_rows.append(
             f'<tr><td colspan="4" style="padding:6px 6px;background:{tint};color:{accent};'
-            f'font-size:11px;font-weight:700;">{_h(DIMENSION_NAMES[dim])}</td></tr>'
+            f'font-weight:700;">{_h(DIMENSION_NAMES[dim])}</td></tr>'
         )
         for name in DIMENSION_INDICATORS[dim]:
             r = indicator_results.get(name, {})
@@ -813,8 +810,8 @@ def build_fgi_html(
                 '<tr style="border-top:1px solid #f1f5f9;">'
                 f'<td style="{cell}overflow-wrap:anywhere;">{_h(INDICATOR_NAMES[name])}</td>'
                 f'<td align="center" style="{cell}font-weight:700;">{score_html}</td>'
-                f'<td align="center" style="padding:6px 2px;font-size:9px;color:#64748b;white-space:nowrap;">{_h(src_date)}</td>'
-                f'<td align="center" style="{cell}">{_status_pill(status)}</td></tr>'
+                f'<td align="center" style="padding:6px 2px;font-size:9px;color:#64748b;">{_h(src_date)}</td>'
+                f'<td align="center">{_status_pill(status)}</td></tr>'
             )
     ind_rows.append("</table>")
     out.append(_section("🔍 各维度指标明细", "".join(ind_rows)))
@@ -871,17 +868,18 @@ def build_fgi_html(
             arrow = "🔼" if delta > 0 else "🔽"
             mv_rows.append(
                 '<tr style="border-top:1px solid #f1f5f9;">'
-                f'<td style="padding:7px 6px;font-size:12px;color:#1e293b;">'
+                f'<td style="padding:7px 6px;color:#1e293b;">'
                 f"{_h(label)} "
                 f'<span style="color:#94a3b8;font-size:10px;">{_h(code)}</span>' + "</td>"
                 f'<td align="center" style="padding:7px 4px;'
-                f'font-size:12px;font-weight:700;white-space:nowrap;">{arrow} {delta:+.0f}</td>'
+                f'font-weight:700;white-space:nowrap;">{arrow} {delta:+.0f}</td>'
                 f'<td align="right" style="padding:7px 4px;'
                 f'font-size:11px;color:#475569;white-space:nowrap;">{yesterday:.0f} → {today:.0f}</td>'
                 "</tr>"
             )
         mv_table = (
-            '<table width="100%" cellspacing="0" cellpadding="0" style="width:100%;border-collapse:collapse;">'
+            '<table cellpadding="0" '
+            'style="width:100%;border-collapse:collapse;font-size:12px;">'
             '<tr><th style="padding:5px 6px;border-bottom:1px solid #e2e8f0;color:#64748b;font-size:10px;'
             'text-align:left;">指标</th><th style="padding:5px 4px;border-bottom:1px solid #e2e8f0;'
             'color:#64748b;font-size:10px;text-align:center;">变动</th>'

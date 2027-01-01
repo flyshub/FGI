@@ -217,6 +217,74 @@ class TestPayloadTemplate:
         assert seen["template"] == "markdown"
         assert "FGI: 60.0" in seen["content"]
 
+    def test_oversized_html_drops_signal_card_before_markdown(self, db, monkeypatch):
+        # 超限时先砍信号参考卡，仍能出 HTML 就不回落 Markdown
+        seen = {}
+
+        def fake_build(*a, **k):
+            return "x" * (20001 if k.get("signal_card") else 15000)
+
+        def fake_broadcast(title, content, template="html"):
+            seen["template"] = template
+            seen["content"] = content
+            return True
+
+        monkeypatch.setattr(pushplus, "_get_zone_context_card", lambda *a, **k: "card")
+        monkeypatch.setattr(
+            pushplus,
+            "_get_most_changed_indicators",
+            lambda *a, **k: [("M1", "M1", "M1", 1.0, 1.0, 2.0)],
+        )
+        monkeypatch.setattr(pushplus, "build_fgi_html", fake_build)
+        monkeypatch.setattr(pushplus, "_broadcast", fake_broadcast)
+        ok = pushplus.send_fgi_report(
+            db,
+            fgi_raw=60.0,
+            dimension_scores={},
+            indicator_results={},
+            health=90.0,
+            date_str="2024-01-10",
+            decision_matrix=None,
+        )
+        assert ok is True
+        assert seen["template"] == "html"
+        assert len(seen["content"]) == 15000
+
+    def test_oversized_html_drops_movers_as_second_step(self, db, monkeypatch):
+        # 信号卡砍掉仍超限时，再砍最大变动；两者都砍才回落 Markdown
+        seen = {}
+
+        def fake_build(*a, **k):
+            if k.get("signal_card") or k.get("movers"):
+                return "x" * 20001
+            return "x" * 12000
+
+        def fake_broadcast(title, content, template="html"):
+            seen["template"] = template
+            seen["content"] = content
+            return True
+
+        monkeypatch.setattr(pushplus, "_get_zone_context_card", lambda *a, **k: "card")
+        monkeypatch.setattr(
+            pushplus,
+            "_get_most_changed_indicators",
+            lambda *a, **k: [("M1", "M1", "M1", 1.0, 1.0, 2.0)],
+        )
+        monkeypatch.setattr(pushplus, "build_fgi_html", fake_build)
+        monkeypatch.setattr(pushplus, "_broadcast", fake_broadcast)
+        ok = pushplus.send_fgi_report(
+            db,
+            fgi_raw=60.0,
+            dimension_scores={},
+            indicator_results={},
+            health=90.0,
+            date_str="2024-01-10",
+            decision_matrix=None,
+        )
+        assert ok is True
+        assert seen["template"] == "html"
+        assert len(seen["content"]) == 12000
+
     def test_html_failure_retries_markdown(self, db, monkeypatch):
         calls = []
 
